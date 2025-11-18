@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Power Rangers Character Creator</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap');
+        body { 
+            font-family: 'Inter', sans-serif; 
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+
+        // --- DATABASE ---
+        const originsData = {
+            "Athlete": { source: "ATS", description: "You were a star athlete, known for your physical prowess.", bonus: { stat: "Strength", value: 1 } },
+            "Bookworm": { source: "ATS", description: "You spent more time in the library than anywhere else.", bonus: { stat: "Smarts", value: 1 } },
+            "Technician": { source: "ATS", description: "You have a knack for tinkering and fixing things.", bonus: { skill: "Technology", die: "d4" } },
+            "Artist": { source: "ATS", description: "You express yourself through creativity and performance.", bonus: { skill: "Persuasion", die: "d4" } },
+            "Rebel": { source: "ATS", description: "You've always questioned authority and walked your own path.", bonus: { skill: "Intimidation", die: "d4" } },
+            "Leader": { source: "ATS", description: "You naturally take charge and inspire others.", bonus: { stat: "Social", value: 1 } },
+            "Explorer": { source: "ATS", description: "You have a passion for adventure and discovering new things.", bonus: { skill: "Survival", die: "d4" } },
+            "Protector": { source: "AJTT", description: "You feel a deep-seated need to defend others.", bonus: { stat: "Speed", value: 1 } },
+            "Aquitian": { source: "ATS", description: "Hailing from the water world of Aquitar, you are amphibious and resilient.", bonus: { skill: "Survival", die: "d4" } },
+            "Sirian": { source: "ATS", description: "From the Sirius star system, you possess heightened senses and a loyal spirit.", bonus: { skill: "Alertness", die: "d4" } },
+            "Triforian": { source: "ATS", description: "From the planet Triforia, you have three distinct aspects to your personality and can share thoughts telepathically.", bonus: { stat: "Social", value: 1 } },
+            "Displaced": { source: "AJTT", description: "You are a person from another time, struggling to adapt to a new era.", bonus: { skill: "History", die: "d4" } },
+            "Clockwork Child": { source: "AJTT", description: "Raised by a time-traveling organization, you have a unique understanding of technology and temporal mechanics.", bonus: { skill: "Technology", die: "d4" } },
+        };
+
+        const crossoverRolesData = {
+            "G.I. JOE": {
+                "Commando": { description: "You are a master of infiltration and close-quarters combat.", bonus: { skill: "Infiltration", die: "d4" } },
+                "Infantry": { description: "You are a trained soldier, skilled with a variety of weapons.", bonus: { skill: "Athletics", die: "d4" } },
+                "Officer": { description: "You are a natural leader, able to inspire and command others.", bonus: { skill: "Persuasion", die: "d4" } },
+                "Ranger": { description: "You are a survival expert, at home in any wilderness.", bonus: { skill: "Survival", die: "d4" } },
+                "Technician": { description: "You are a master of machines and electronics.", bonus: { skill: "Technology", die: "d4" } },
+                "Vanguard": { description: "You are the first into the fight, a specialist in heavy weapons and demolitions.", bonus: { skill: "Might", die: "d4" } },
+            },
+            "TRANSFORMERS": {
+                "Explorer": { description: "You are driven to discover new worlds and civilizations.", bonus: { skill: "Survival", die: "d4" } },
+                "Herald": { description: "You are a messenger and diplomat, a voice of reason in chaotic times.", bonus: { skill: "Persuasion", die: "d4" } },
+                "Operator": { description: "You are a specialist in a particular field, from science to espionage.", bonus: { skill: "Technology", die: "d4" } },
+                "Technician": { description: "You can build or repair almost any machine.", bonus: { skill: "Science", die: "d4" } },
+                "Warden": { description: "You are a protector, standing firm against any threat.", bonus: { skill: "Discipline", die: "d4" } },
+                "Warrior": { description: "You live for the thrill of battle, a master of combat.", bonus: { skill: "Brawling", die: "d4" } },
+            }
+        };
+
+        const influencesData = {
+            "Military Brat": { source: "ATS", description: "You grew up in a disciplined environment, moving from base to base.", bonus: { skill: "Discipline", die: "d4" }, relatedHangUps: ["Code of Honor", "Responsibility"] },
+            "Small Town Hero": { source: "ATS", description: "You're a big deal in a small pond, and everyone knows your name.", bonus: { skill: "Driving", die: "d4" }, relatedHangUps: ["Responsibility", "Rivalry"] },
+            "Urbanite": { source: "ATS", description: "You're accustomed to the hustle and bustle of a big city.", bonus: { skill: "Streetwise", die: "d4" }, relatedHangUps: ["Trust Issues", "Secret Identity"] },
+            "Wilderness Scout": { source: "ATS", description: "You're more comfortable in nature than in a crowd.", bonus: { skill: "Alertness", die: "d4" }, relatedHangUps: ["Thrill-Seeker", "Trust Issues"] },
+            "Conspiracy Theorist": { source: "ATS", description: "You know the truth is out there, and you're determined to find it.", bonus: { skill: "Investigation", die: "d4" }, relatedHangUps: ["Haunted by the Past", "Trust Issues"] },
+            "First Responder": { source: "AJTT", description: "You've been trained to handle emergencies and help those in need.", bonus: { skill: "First Aid", die: "d4" }, relatedHangUps: ["Responsibility", "Haunted by the Past"] },
+            "Martial Artist": { source: "AJTT", description: "You have trained your body and mind for combat.", bonus: { skill: "Unarmed", die: "d4" }, relatedHangUps: ["Code of Honor", "Rivalry"] },
+            "Undercover Agent": { source: "AJTT", description: "You are a master of disguise and deception.", bonus: { skill: "Infiltration", die: "d4" }, relatedHangUps: ["Secret Identity", "Trust Issues"] },
+            "Bounty Hunter": { source: "ATS", description: "You've tracked quarries across star systems for coin or cause.", bonus: { skill: "Investigation", die: "d4" }, relatedHangUps: ["Rivalry", "Code of Honor"] },
+            "Starship Pilot": { source: "ATS", description: "You're at home in the cockpit of a starship, from a small fighter to a large cruiser.", bonus: { skill: "Piloting", die: "d4" }, relatedHangUps: ["Thrill-Seeker", "Overconfident"] },
+            "Temporal Fugitive": { source: "AJTT", description: "You're on the run from time authorities for a crime you may or may not have committed.", bonus: { skill: "Infiltration", die: "d4" }, relatedHangUps: ["Secret Identity", "Haunted by the Past"] },
+            "Time-Displaced Scholar": { source: "AJTT", description: "You are a historian who has experienced history firsthand.", bonus: { skill: "Science", die: "d4" }, relatedHangUps: ["Trust Issues", "Responsibility"] },
+        };
+
+        const hangUpsData = {
+            "Code of Honor": { description: "You have a strict personal code you'll never break, even when it's inconvenient." },
+            "Secret Identity": { description: "You go to great lengths to protect your identity, which can complicate your life." },
+            "Overconfident": { description: "You believe you can handle any threat, sometimes biting off more than you can chew." },
+            "Haunted by the Past": { description: "A past failure or tragedy still affects your decisions and actions." },
+            "Rivalry": { description: "You have a fierce rivalry with someone, and you can't stand to be shown up by them." },
+            "Responsibility": { description: "You feel the weight of the world on your shoulders and often put the needs of others far above your own." },
+            "Thrill-Seeker": { description: "You're addicted to the rush of danger and might take unnecessary risks for excitement." },
+            "Trust Issues": { description: "You find it hard to trust others, even your own teammates sometimes." },
+        };
+
+        const rolesData = {
+            "Red Ranger": { source: "ATS", description: "The courageous leader, often piloting the primary Zord.", health: 12, armor: 2,
+                rolePerks: [
+                    { level: 1, name: "Lead the Charge", description: "When you are the first to charge into battle, allies gain a +1 bonus on their initiative checks."},
+                    { level: 2, name: "My Axe Is True", description: "When attacking with a bladed weapon, you may re-roll one missed attack per scene."},
+                    { level: 4, name: "All For One", description: "Once per scene, you can give an ally a free move action on your turn."}
+                ]
+            },
+            "Blue Ranger": { source: "ATS", description: "The brilliant strategist and tech expert of the team.", health: 8, armor: 2, 
+                rolePerks: [
+                    { level: 1, name: "Analyze Weakness", description: "As a free action, make a Smarts (Investigation) check against an enemy's Cleverness. On success, the next attack against them has a +2 bonus."},
+                    { level: 2, name: "Technobabble", description: "You can jury-rig a device to create a temporary, unexpected effect once per scene."},
+                    { level: 4, name: "Predictive Models", description: "You can force an enemy to re-roll a successful attack against an ally once per scene."}
+                ]
+            },
+            "Black Ranger": { source: "ATS", description: "The strong and dependable second-in-command.", health: 10, armor: 2, 
+                rolePerks: [
+                    { level: 1, name: "Unstoppable Force", description: "You gain a +2 bonus on Strength (Might) checks to break objects or obstacles."},
+                    { level: 2, name: "Stand Your Ground", description: "You cannot be forcibly moved or knocked prone by an enemy of your size or smaller."},
+                    { level: 4, name: "Protective Strike", description: "When an enemy attacks an adjacent ally, you can use your Reaction to make an attack against that enemy."}
+                ]
+            },
+            "Yellow Ranger": { source: "ATS", description: "The swift and agile heart of the team.", health: 10, armor: 1,
+                rolePerks: [
+                    { level: 1, name: "Lightning Reflexes", description: "You gain a +2 bonus on Speed (Acrobatics) checks to avoid danger."},
+                    { level: 2, name: "Whirlwind Assault", description: "If you move at least 15 ft. before attacking, you gain a +1 bonus to your attack roll."},
+                    { level: 4, name: "Hit and Run", description: "After you hit with an attack, you can immediately move 10 ft. without provoking a reaction."}
+                ]
+            },
+            "Pink Ranger": { source: "ATS", description: "The compassionate and skilled support member.", health: 8, armor: 1,
+                rolePerks: [
+                    { level: 1, name: "Rallying Cry", description: "As a Standard action, you can end one negative condition (like Impaired or Fatigued) on an ally you can see."},
+                    { level: 2, name: "Precision Shot", description: "You ignore penalties for cover when making a ranged attack with a Power Bow."},
+                    { level: 4, name: "Together We Stand", description: "When an ally within 30 ft. is hit by an attack, you can use your Reaction to take half the damage for them."}
+                ]
+            },
+            "Green Ranger": { source: "ATS", description: "A powerful and often mysterious wildcard.", health: 10, armor: 2, 
+                rolePerks: [
+                    { level: 1, name: "Dragon Power", description: "Your unarmed strikes deal an extra 1 damage and can be considered magical."},
+                    { level: 2, name: "Summon Dragon Dagger", description: "You can summon and dismiss your Dragon Dagger as a free action."},
+                    { level: 4, name: "Dragon's Fury", description: "Once per scene, you can add +1d6 damage to a successful melee attack."}
+                ]
+            },
+            "White Ranger": { source: "ATS", description: "A pure-hearted and exceptionally powerful leader.", health: 10, armor: 2,
+                rolePerks: [
+                    { level: 1, name: "Light of Hope", description: "You and all allies within 30 ft. have a +1 bonus on saves against fear or mind-altering effects."},
+                    { level: 2, name: "Saba's Strike", description: "Your Power Sword, Saba, grants a +1 to attack rolls."},
+                    { level: 4, name: "Blinding Light", description: "Once per scene, as a Standard action, you can force all enemies within 15 ft. to make a Toughness save or be Blinded for one round."}
+                ]
+            },
+            "Purple Ranger": { source: "AJTT", description: "A cunning and resourceful warrior, often with a unique connection to the Morphin Grid.", health: 10, armor: 2,
+                rolePerks: [
+                    { level: 1, name: "Grid Analysis", description: "Once per scene, you may ask the GM a single 'yes' or 'no' question about a person, place, or object."},
+                    { level: 2, name: "Dimensional Pocket", description: "You can store up to 5 lbs. of items in a small pocket dimension. Retrieving an item is a Move Action."},
+                    { level: 4, name: "Unexpected Variable", description: "Once per scene, you can force an enemy to re-roll a successful Skill Test."}
+                ]
+            },
+            "Orange Ranger": { source: "AJTT", description: "A steadfast and defensive-minded Ranger, serving as the team's anchor.", health: 14, armor: 2,
+                rolePerks: [
+                    { level: 1, name: "Hold the Line", description: "When an enemy moves into a space adjacent to you, you can use your Reaction to make them stop moving."},
+                    { level: 2, name: "Protective Shield", description: "You can spend your Standard Action to create a temporary shield, granting an adjacent ally +2 to their Defenses until your next turn."},
+                    { level: 4, name: "Unmovable Object", description: "You have advantage on any Skill Test to resist being pushed, pulled, or knocked prone."}
+                ]
+            },
+            "Gold Ranger": { source: "ATS", description: "An extra-dimensional or ancient powerful warrior.", health: 10, armor: 2, 
+                rolePerks: [
+                    { level: 1, name: "Golden Power", description: "Your attacks ignore enemy resistance to non-magical damage."},
+                    { level: 2, name: "Pyramidas's Blessing", description: "Once per day, you can call upon the power of Pyramidas to gain resistance to all damage for one round."},
+                    { level: 4, name: "Staff Strike", description: "When you hit a target with your Golden Power Staff, you can choose to push them back 10 feet."}
+                ]
+            },
+            "Silver Ranger": { source: "ATS", description: "A futuristic or technologically advanced Ranger.", health: 8, armor: 2,
+                rolePerks: [
+                    { level: 1, name: "Future Tech", description: "You begin with one additional piece of Specialized Gear."},
+                    { level: 2, name: "Super Speed", description: "Your base movement speed is increased by 5 feet."},
+                    { level: 4, name: "Psychic Blast", description: "Once per scene, you can use your mind to attack an enemy within 30 ft. They must make a Willpower save or take 2d6 damage."}
+                ]
+            },
+            "Phantom Ranger": { source: "ATS", description: "A mysterious ranger from beyond space and time with the ability to become invisible.", health: 10, armor: 1,
+                rolePerks: [
+                    { level: 1, name: "Invisibility", description: "As a Standard Action, you can become invisible. The effect ends if you attack or are hit by an attack."},
+                    { level: 2, name: "Grid Phase", description: "You can move through solid objects as a Move Action. You cannot end your turn inside an object."},
+                    { level: 4, name: "Phantom Strike", description: "Your first attack made while invisible deals an additional 1d6 damage."}
+                ]
+            },
+            "Quantum Ranger": { source: "AJTT", description: "A wielder of immense temporal power, able to manipulate time itself.", health: 10, armor: 2,
+                rolePerks: [
+                    { level: 1, name: "Temporal Shift", description: "Once per scene, you can use a Free Action to re-roll your initiative check."},
+                    { level: 2, name: "Freeze in Time", description: "Once per scene as a Standard Action, you can force a target to make a Willpower save. On a failure, they are stunned for one round."},
+                    { level: 4, name: "Quantum Leap", description: "Instead of moving, you can teleport up to your movement speed to a location you can see."}
+                ]
+            },
+        };
+        
+        const teamsData = {
+            "Mighty Morphin": {
+                source: "Core",
+                description: "The original team of 'teenagers with attitude' chosen by Zordon to fight Rita Repulsa."
+            },
+            "In Space": {
+                source: "ATS",
+                description: "A team of Rangers from different worlds who unite to save the universe from the United Alliance of Evil."
+            },
+            "Time Force": {
+                source: "AJTT",
+                description: "A police force from the year 3000 who travel back in time to stop a mutant criminal."
+            },
+        };
+
+        const zordsData = {
+            "Mighty Morphin": {
+                "Red Ranger": { name: "Tyrannosaurus Dinozord", hp: 50, toughness: 14, speed: 30, weapons: [ { name: "Tail Swipe", damage: "2d8" }, { name: "Ground Pound", damage: "2d6" } ] },
+                "Blue Ranger": { name: "Triceratops Dinozord", hp: 60, toughness: 16, speed: 25, weapons: [ { name: "Horn Ram", damage: "2d8" }, { name: "Tricera-Blast", damage: "2d6" } ] },
+                "Black Ranger": { name: "Mastodon Dinozord", hp: 70, toughness: 18, speed: 20, weapons: [ { name: "Tusk Charge", damage: "2d10" }, { name: "Freeze Mist", damage: "1d8" } ] },
+                "Yellow Ranger": { name: "Sabertooth Tiger Dinozord", hp: 50, toughness: 13, speed: 40, weapons: [ { name: "Claw Pounce", damage: "2d6" }, { name: "Laser Tail", damage: "2d4" } ] },
+                "Pink Ranger": { name: "Pterodactyl Dinozord", hp: 40, toughness: 12, speed: 50, weapons: [ { name: "Wing Lasers", damage: "2d6" }, { name: "Sonic Screech", damage: "1d10" } ] },
+                "Green Ranger": { name: "Dragonzord", hp: 80, toughness: 17, speed: 25, weapons: [ { name: "Drill Tail", damage: "2d10" }, { name: "Finger Missiles", damage: "3d6" } ] },
+                "White Ranger": { name: "White Tigerzord", hp: 75, toughness: 16, speed: 35, weapons: [ { name: "Golden Tiger Sword", damage: "2d12" }, { name: "White Tiger Thunderbolt", damage: "3d8" } ] },
+            },
+            "In Space": {
+                "Red Ranger": { name: "Mega V1", hp: 60, toughness: 15, speed: 40, weapons: [ { name: "V-Laser", damage: "2d8" } ] },
+                "Black Ranger": { name: "Mega V2", hp: 70, toughness: 17, speed: 30, weapons: [ { name: "V-Cannon", damage: "2d10" } ] },
+                "Blue Ranger": { name: "Mega V3", hp: 50, toughness: 14, speed: 50, weapons: [ { name: "V-Missiles", damage: "3d6" } ] },
+                "Yellow Ranger": { name: "Mega V4", hp: 50, toughness: 14, speed: 50, weapons: [ { name: "V-Beam", damage: "2d8" } ] },
+                "Pink Ranger": { name: "Mega V5", hp: 40, toughness: 13, speed: 60, weapons: [ { name: "V-Pulse", damage: "2d6" } ] },
+                "Silver Ranger": { name: "Mega Winger", hp: 60, toughness: 15, speed: 60, weapons: [ { name: "Winger Cannons", damage: "2d8" } ] },
+            },
+            "Time Force": {
+                "Red Ranger": { name: "Time Flyer 1", hp: 55, toughness: 15, speed: 45, weapons: [ { name: "Chrono Sabers", damage: "2d8" } ] },
+                "Blue Ranger": { name: "Time Flyer 2", hp: 55, toughness: 15, speed: 45, weapons: [ { name: "Chrono Blasters", damage: "2d8" } ] },
+                "Green Ranger": { name: "Time Flyer 3", hp: 55, toughness: 15, speed: 45, weapons: [ { name: "Chrono Launchers", damage: "2d8" } ] },
+                "Yellow Ranger": { name: "Time Flyer 4", hp: 55, toughness: 15, speed: 45, weapons: [ { name: "Chrono Missiles", damage: "2d8" } ] },
+                "Pink Ranger": { name: "Time Flyer 5", hp: 55, toughness: 15, speed: 45, weapons: [ { name: "Chrono Beams", damage: "2d8" } ] },
+                "Quantum Ranger": { name: "Q-Rex", hp: 90, toughness: 18, speed: 30, weapons: [ { name: "Quantum Laser", damage: "3d8" }, { name: "Time Freeze Missile", damage: "2d12" } ] },
+            }
+        };
+
+        const megazordData = {
+            "Mighty Morphin": {
+                name: "Dino Megazord",
+                hp: 250,
+                toughness: 20,
+                speed: 25,
+                weapons: [
+                    { name: "Cranial Lasers", damage: "3d8" },
+                    { name: "Power Sword Finisher", damage: "5d12" },
+                ]
+            },
+            "In Space": {
+                name: "Mega Voyager",
+                hp: 300,
+                toughness: 22,
+                speed: 35,
+                weapons: [
+                    { name: "Voyager Missiles", damage: "4d8" },
+                    { name: "Voyager V-Beam", damage: "6d10" },
+                ]
+            },
+            "Time Force": {
+                name: "Time Force Megazord (Mode Red)",
+                hp: 280,
+                toughness: 20,
+                speed: 40,
+                weapons: [
+                    { name: "Chrono Saber", damage: "4d10" },
+                    { name: "Time Jet Blaster", damage: "3d12" },
+                ]
+            }
+        };
+
+        const skillsData = {
+            "Strength": [
+                { name: "Athletics", description: "Feats of physical power." },
+                { name: "Brawling", description: "Fighting with brute force." },
+                { name: "Intimidation", description: "Using your presence to influence others." },
+                { name: "Might", description: "Lifting, pushing, and breaking things." },
+            ],
+            "Speed": [
+                { name: "Acrobatics", description: "Balancing, tumbling, and dodging." },
+                { name: "Driving", description: "Operating ground vehicles." },
+                { name: "Finesse", description: "Using precision weapons." },
+                { name: "Unarmed", description: "Skilled hand-to-hand combat." },
+                { name: "Piloting", description: "Operating air and space vehicles." },
+            ],
+            "Smarts": [
+                { name: "Discipline", description: "Resisting mental and emotional influence." },
+                { name: "First Aid", description: "Tending to wounds and injuries." },
+                { name: "Investigation", description: "Finding clues and solving mysteries." },
+                { name: "Science", description: "Knowledge of scientific fields." },
+                { name: "Technology", description: "Using and repairing complex devices." },
+                { name: "History", description: "Knowledge of past events." },
+            ],
+            "Social": [
+                { name: "Alertness", description: "Noticing details and sensing danger." },
+                { name: "Infiltration", description: "Blending in and deceiving others." },
+                { name: "Persuasion", description: "Convincing others with reason or charm." },
+                { name: "Streetwise", description: "Navigating urban environments and cultures." },
+                { name: "Survival", description: "Thriving in natural environments." },
+            ],
+        };
+        const allSkillsList = Object.values(skillsData).flat();
+
+        const perksData = {
+            "Tough as Nails": { description: "You gain an additional 2 Health Points.", requires: null },
+            "Quick Draw": { description: "You can draw a weapon as a free action.", requires: null },
+            "Danger Sense": { description: "You get a +1 bonus to Alertness checks to avoid surprise.", requires: "Alertness" },
+            "Gearhead": { description: "You can repair a damaged device with 1 minute of work.", requires: "Technology" },
+            "Inspiring Speech": { description: "Once per scene, give an ally a +1 bonus on their next roll.", requires: "Persuasion" },
+            "Second Wind": { description: "Once per day, you can recover 4 Health Points as a free action.", requires: null },
+            "Zord Specialist": { description: "You get a +1 bonus on all rolls when piloting your Zord.", requires: null },
+            "Team Player": { description: "When you successfully Aid an ally, they gain a +2 bonus instead of +1.", requires: null },
+            "Aiding Crony": { description: "When an ally Aids you, they get a +2 bonus instead of +1.", requires: null },
+            "Fast Morph": { description: "You can morph as a Free Action instead of a Move Action.", requires: null },
+        };
+
+        const equipmentData = {
+            "Standard Issue": [
+                { name: "Blade Blaster", type: "Weapon", range: "20 ft.", skill: "Finesse", damage: "1d4", damageMod: null, effects: "Can be used as a melee or ranged weapon." },
+                { name: "Power Morpher", type: "Gear", description: "Allows you to morph into your Ranger form." },
+                { name: "Communicator", type: "Gear", description: "For team-wide communication." },
+            ],
+            "Generic": [
+                { name: "Medkit", type: "Gear", description: "Provides a +1 bonus to First Aid checks." },
+                { name: "Toolkit", type: "Gear", description: "Provides a +1 bonus to Technology checks." },
+                { name: "Grapnel Gun", type: "Gear", description: "Allows you to traverse vertical surfaces with ease." },
+            ],
+            "Mighty Morphin": [
+                { name: "Power Sword", type: "Weapon", range: "Melee", skill: "Finesse", damage: "1d6", damageMod: "Strength", effects: "A powerful, single-handed blade." },
+                { name: "Power Axe", type: "Weapon", range: "Melee", skill: "Brawling", damage: "1d8", damageMod: "Strength", effects: "A heavy weapon that can cleave through obstacles." },
+                { name: "Power Lance", type: "Weapon", range: "Melee (Reach)", skill: "Finesse", damage: "1d6", damageMod: "Strength", effects: "Can attack foes from 10 ft. away." },
+                { name: "Power Daggers", type: "Weapon", range: "Melee", skill: "Unarmed", damage: "1d4", damageMod: "Strength", effects: "Twin blades for fast, close-quarters combat." },
+                { name: "Power Bow", type: "Weapon", range: "50 ft.", skill: "Finesse", damage: "1d6", damageMod: null, effects: "A silent and accurate ranged weapon." },
+            ],
+            "In Space": [
+                 { name: "Astro Blaster", type: "Weapon", range: "30 ft.", skill: "Finesse", damage: "1d6", damageMod: null, effects: "Standard issue sidearm with high accuracy." },
+                 { name: "Lunar Lance", type: "Weapon", range: "Melee (Reach)", skill: "Finesse", damage: "1d8", damageMod: "Strength", effects: "A versatile polearm." },
+                 { name: "Astro Axe", type: "Weapon", range: "Melee", skill: "Brawling", damage: "1d10", damageMod: "Strength", effects: "A powerful, heavy axe." },
+                 { name: "Star Slinger", type: "Weapon", range: "20 ft.", skill: "Finesse", damage: "1d6", damageMod: null, effects: "A small, concealable blaster with a wide shot." },
+                 { name: "Satellite Stunner", type: "Weapon", range: "Melee", skill: "Brawling", damage: "1d6", damageMod: "Strength", effects: "On a critical hit, the target is Stunned." },
+                 { name: "Silverizer", type: "Weapon", range: "Melee/30 ft.", skill: "Finesse", damage: "1d6", damageMod: null, effects: "Can be used as a sword or a blaster." },
+            ],
+            "Time Force": [
+                { name: "Chrono Sabers", type: "Weapon", range: "Melee", skill: "Finesse", damage: "1d4", damageMod: "Strength", effects: "Twin blades. You can attack with both as a single Standard Action." },
+                { name: "Chrono Blaster", type: "Weapon", range: "40 ft.", skill: "Finesse", damage: "1d6", damageMod: null, effects: "Standard sidearm of Time Force." },
+                { name: "V-Lancer", type: "Weapon", range: "Melee (Reach)", skill: "Finesse", damage: "1d8", damageMod: "Strength", effects: "Can be launched as a ranged attack, but must be retrieved." },
+                { name: "Quantum Defender", type: "Weapon", range: "Melee/50 ft.", skill: "Finesse", damage: "1d8", damageMod: null, effects: "Can switch between Blaster and Sword mode." },
+            ]
+        };
+
+        const levelProgression = {
+            2: { hpGain: 2, skills: 1, essence: 0, perks: 0 },
+            3: { hpGain: 3, skills: 0, essence: 0, perks: 1 },
+            4: { hpGain: 4, skills: 0, essence: 1, perks: 0 },
+            5: { hpGain: 5, skills: 1, essence: 0, perks: 0 },
+            6: { hpGain: 6, skills: 1, essence: 0, perks: 0 },
+            7: { hpGain: 7, skills: 0, essence: 0, perks: 1 },
+            8: { hpGain: 8, skills: 0, essence: 1, perks: 0 },
+            9: { hpGain: 9, skills: 1, essence: 0, perks: 0 },
+            10: { hpGain: 10, skills: 0, essence: 0, perks: 1 },
+        };
+        
+        const conditionsList = ["Blinded", "Deafened", "Fatigued", "Grappled", "Impaired", "Immobilized", "Prone", "Stunned"];
+
+        const combatManeuvers = {
+            "Aim": "Spend a Move Action to gain a +1d4 bonus on your next ranged attack roll this turn.",
+            "All-Out Attack": "Take a -2 penalty to your Defenses until your next turn to gain a +1d4 bonus on your melee attack roll.",
+            "Guard": "Spend a Standard Action to increase your Defenses by 2 until your next turn.",
+            "Grapple": "Make a Strength (Brawling) check against an opponent's Strength (Athletics) or Speed (Acrobatics). On success, they are Grappled.",
+            "Shove": "Make a Strength (Brawling) check against an opponent's Strength (Athletics). On a success, you can push them 5 feet away from you.",
+            "Interact": "Use a Move action to interact with an object, like opening a door or picking something up."
+        };
+
+        // --- DICE LADDER RULES ---
+        const diceLadder = ["d2", "d4", "d6", "d8", "d10", "d12"];
+        const levelDieMap = { 1: 'd4', 2: 'd6', 3: 'd8', 4: 'd10', 5: 'd12', 6: 'd12', 7: 'd12', 8: 'd12', 9: 'd12', 10: 'd12' };
+
+        const getNextDie = (currentDie) => {
+            const index = diceLadder.indexOf(currentDie);
+            if (index === -1 || index === diceLadder.length - 1) return currentDie;
+            return diceLadder[index + 1];
+        };
+
+        const getPrevDie = (currentDie) => {
+            const index = diceLadder.indexOf(currentDie);
+            if (index <= 0) return currentDie;
+            return diceLadder[index - 1];
+        };
+
+        // --- HELPER COMPONENTS ---
+
+        const StatDisplay = ({ character }) => (
+            <div className="bg-white/60 backdrop-blur-xl p-6 rounded-2xl shadow-lg sticky top-6 border border-white/30">
+                <h3 className="text-xl font-bold text-slate-800 tracking-wide border-b-2 border-slate-200 pb-3 mb-4 text-center">Live Status</h3>
+                <div className="grid grid-cols-2 gap-y-3 gap-x-6 text-sm">
+                    <div><span className="font-medium text-slate-500">Strength:</span> <span className="font-bold text-slate-900">{character?.stats?.Strength || 10}</span></div>
+                    <div><span className="font-medium text-slate-500">Speed:</span> <span className="font-bold text-slate-900">{character?.stats?.Speed || 10}</span></div>
+                    <div><span className="font-medium text-slate-500">Smarts:</span> <span className="font-bold text-slate-900">{character?.stats?.Smarts || 10}</span></div>
+                    <div><span className="font-medium text-slate-500">Social:</span> <span className="font-bold text-slate-900">{character?.stats?.Social || 10}</span></div>
+                </div>
+                <div className="mt-4 pt-4 border-t border-slate-200">
+                    <div className="grid grid-cols-2 gap-y-3 gap-x-6 text-sm">
+                        <div><span className="font-medium text-slate-500">Toughness:</span> <span className="font-bold text-slate-900">{character?.defenses?.Toughness || 10}</span></div>
+                        <div><span className="font-medium text-slate-500">Evasion:</span> <span className="font-bold text-slate-900">{character?.defenses?.Evasion || 10}</span></div>
+                        <div><span className="font-medium text-slate-500">Willpower:</span> <span className="font-bold text-slate-900">{character?.defenses?.Willpower || 10}</span></div>
+                        <div><span className="font-medium text-slate-500">Cleverness:</span> <span className="font-bold text-slate-900">{character?.defenses?.Cleverness || 10}</span></div>
+                    </div>
+                    <div className="mt-4"><span className="font-medium text-slate-500">Health Points:</span> <span className="font-bold text-lg text-slate-900">{character?.currentHp || 0} / {character?.maxHp || 0}</span></div>
+                    <div className="mt-2"><span className="font-medium text-slate-500">Movement:</span> <span className="font-bold text-slate-900">{character?.movement || 0} ft.</span></div>
+                </div>
+                 <div className="mt-4 pt-4 border-t border-slate-200 text-xs text-slate-500 space-y-2">
+                    {character?.isCrossover && character.crossoverRole && influencesData[character.crossoverRole.name]?.bonus?.skill && <p><strong>Crossover:</strong> {crossoverRolesData[character.crossoverRole.source][character.crossoverRole.name].bonus.skill} starts at {crossoverRolesData[character.crossoverRole.source][character.crossoverRole.name].bonus.die}</p>}
+                    {!character?.isCrossover && character?.origin && originsData[character.origin].bonus.skill && <p><strong>Origin:</strong> {originsData[character.origin].bonus.skill} starts at {originsData[character.origin].bonus.die}</p>}
+                    {character?.selectedInfluences?.map(inf => influencesData[inf].bonus.skill && <p key={inf}><strong>Influence:</strong> {influencesData[inf].bonus.skill} starts at {influencesData[inf].bonus.die}</p>)}
+                    {character?.role && <p><strong>Role HP Base:</strong> {rolesData[character.role].health}</p>}
+                </div>
+            </div>
+        );
+
+
+        const ChoiceCard = ({ title, description, onSelect, isSelected, source, requires = null, isDisabled = false }) => {
+            const getSourceColor = (src) => {
+                switch (src) {
+                    case 'ATS': return 'bg-sky-100 text-sky-800';
+                    case 'AJTT': return 'bg-indigo-100 text-indigo-800';
+                    case 'G.I. JOE': return 'bg-green-100 text-green-800';
+                    case 'TRANSFORMERS': return 'bg-red-100 text-red-800';
+                    default: return 'bg-slate-100 text-slate-800';
+                }
+            }
+            
+            let baseClasses = 'w-full text-left p-4 rounded-xl shadow-sm transition-all duration-200 border-2';
+            let stateClasses = '';
+
+            if (isDisabled) {
+                stateClasses = 'bg-slate-100 border-transparent opacity-50 cursor-not-allowed';
+            } else if (isSelected) {
+                stateClasses = 'bg-white border-[var(--theme-color)] transform scale-[1.03] shadow-lg';
+            } else {
+                stateClasses = 'bg-white border-transparent hover:border-slate-300';
+            }
+
+            return (
+                <button
+                    onClick={onSelect}
+                    disabled={isDisabled}
+                    className={`${baseClasses} ${stateClasses}`}
+                >
+                    <div className="flex justify-between items-start">
+                        <h4 className="font-bold text-lg text-slate-800 tracking-wide pr-16">{title}</h4>
+                        {source && <span className={`text-xs font-bold px-2 py-1 rounded-full ${getSourceColor(source)}`}>{source}</span>}
+                    </div>
+                    {requires && <p className="text-xs text-amber-600 italic mb-1 mt-1">Requires: {requires}</p>}
+                    <p className="text-slate-600 mt-1 text-sm">{description}</p>
+                </button>
+            );
+        };
+
+        // --- MAIN APPLICATION COMPONENTS ---
+
+        const CharacterCreator = ({ setCharacter, finishCreation, setThemeAndContrastColor }) => {
+            const [step, setStep] = useState(1);
+            const [localCharacter, setLocalCharacter] = useState({
+                name: "",
+                pronouns: "",
+                hangUp: null,
+                isCrossover: false,
+                crossoverRole: null,
+                origin: null,
+                selectedInfluences: [],
+                teamEra: "Mighty Morphin",
+                role: null,
+                essencePoints: { Strength: 0, Speed: 0, Smarts: 0, Social: 0 },
+                skillDice: {},
+                selectedPerks: [],
+                selectedEquipment: [],
+                level: 1,
+            });
+
+            useEffect(() => {
+                if (localCharacter.selectedInfluences.length === 2 && !localCharacter.hangUp) {
+                    const hangUpPool = [
+                        ...influencesData[localCharacter.selectedInfluences[0]].relatedHangUps,
+                        ...influencesData[localCharacter.selectedInfluences[1]].relatedHangUps,
+                    ];
+                    const randomHangUp = hangUpPool[Math.floor(Math.random() * hangUpPool.length)];
+                    setLocalCharacter(prev => ({...prev, hangUp: randomHangUp}));
+                }
+                if(localCharacter.selectedInfluences.length < 2 && localCharacter.hangUp) {
+                    setLocalCharacter(prev => ({...prev, hangUp: null}));
+                }
+            }, [localCharacter.selectedInfluences]);
+
+            const totalEssencePointsSpent = useMemo(() => {
+                return Object.values(localCharacter.essencePoints).reduce((a, b) => a + b, 0);
+            }, [localCharacter.essencePoints]);
+            
+            const baseSkillDice = useMemo(() => {
+                const skills = {};
+                const addSkill = (skill, die) => {
+                    if (skill && die) {
+                        const existingDieIndex = diceLadder.indexOf(skills[skill]);
+                        const newDieIndex = diceLadder.indexOf(die);
+                        if (newDieIndex > existingDieIndex) {
+                            skills[skill] = die;
+                        }
+                    }
+                };
+                if (localCharacter.isCrossover && localCharacter.crossoverRole) {
+                    const { skill, die } = crossoverRolesData[localCharacter.crossoverRole.source][localCharacter.crossoverRole.name].bonus;
+                    addSkill(skill, die);
+                } else if (localCharacter.origin && originsData[localCharacter.origin].bonus.skill) {
+                    const { skill, die } = originsData[localCharacter.origin].bonus;
+                    addSkill(skill, die);
+                }
+                localCharacter.selectedInfluences.forEach(influence => {
+                    const bonus = influencesData[influence]?.bonus;
+                    if (bonus && bonus.skill) {
+                        addSkill(bonus.skill, bonus.die);
+                    }
+                });
+                return skills;
+            }, [localCharacter.origin, localCharacter.selectedInfluences, localCharacter.isCrossover, localCharacter.crossoverRole]);
+
+            const finalSkillDice = useMemo(() => {
+                const finalSkills = { ...baseSkillDice };
+                for (const skill in localCharacter.skillDice) {
+                    const baseDie = finalSkills[skill] || diceLadder[0];
+                    const newDie = localCharacter.skillDice[skill];
+                    if (diceLadder.indexOf(newDie) > diceLadder.indexOf(baseDie)) {
+                        finalSkills[skill] = newDie;
+                    }
+                }
+                return finalSkills;
+            }, [baseSkillDice, localCharacter.skillDice]);
+            
+            const startingSkillPoints = 3;
+            const skillPointsSpent = useMemo(() => {
+                let spent = 0;
+                for (const skill in localCharacter.skillDice) {
+                    const baseDie = baseSkillDice[skill] || diceLadder[0];
+                    const currentDie = localCharacter.skillDice[skill];
+                    spent += diceLadder.indexOf(currentDie) - diceLadder.indexOf(baseDie);
+                }
+                return spent;
+            }, [localCharacter.skillDice, baseSkillDice]);
+
+            const equipmentToChoose = 2;
+
+            const finalCharacterData = useMemo(() => {
+                const baseStats = { Strength: 10, Speed: 10, Smarts: 10, Social: 10 };
+                
+                for(const stat in localCharacter.essencePoints) {
+                    baseStats[stat] += localCharacter.essencePoints[stat];
+                }
+
+                if (!localCharacter.isCrossover && localCharacter.origin && originsData[localCharacter.origin].bonus.stat) {
+                    const { stat, value } = originsData[localCharacter.origin].bonus;
+                    baseStats[stat] += value;
+                }
+                
+                const hp = localCharacter.role ? (rolesData[localCharacter.role].health + Math.floor(baseStats.Strength / 2) - 5) : 0;
+                
+                const defenses = {
+                    Toughness: baseStats.Strength,
+                    Evasion: baseStats.Speed,
+                    Willpower: baseStats.Smarts,
+                    Cleverness: baseStats.Social,
+                };
+
+                const movement = 25 + baseStats.Speed;
+                
+                const standardEquipment = equipmentData["Standard Issue"].map(item => item.name);
+                const allEquipment = Array.from(new Set([...standardEquipment, ...localCharacter.selectedEquipment]));
+
+                return {
+                    ...localCharacter,
+                    stats: baseStats,
+                    maxHp: hp,
+                    currentHp: hp,
+                    defenses,
+                    movement,
+                    skillDice: finalSkillDice,
+                    allEquipment: allEquipment,
+                };
+            }, [localCharacter, finalSkillDice]);
+
+            useEffect(() => {
+                setCharacter(finalCharacterData);
+            }, [finalCharacterData, setCharacter]);
+
+
+            const handleSelect = (category, value) => {
+                if (category === 'role') {
+                    const colorName = value.split(' ')[0].toLowerCase();
+                    const rangerColors = { red: '#ef4444', blue: '#3b82f6', black: '#4b5563', yellow: '#f59e0b', pink: '#ec4899', green: '#22c55e', white: '#e5e7eb', gold: '#fBBF24', silver: '#d1d5db', phantom: '#a78bfa', purple: '#a855f7', orange: '#f97316', quantum: '#60a5fa' };
+                    setThemeAndContrastColor(rangerColors[colorName] || '#ca8a04');
+                }
+                setLocalCharacter(prev => ({ ...prev, [category]: value }));
+            };
+
+            const handleInfluenceToggle = (influenceName) => {
+                setLocalCharacter(prev => {
+                    const newInfluences = new Set(prev.selectedInfluences);
+                    if (newInfluences.has(influenceName)) {
+                        newInfluences.delete(influenceName);
+                    } else if (prev.selectedInfluences.length < 2) {
+                        newInfluences.add(influenceName);
+                    }
+                    return { ...prev, selectedInfluences: Array.from(newInfluences) };
+                });
+            };
+            
+            const handleEssenceChange = (stat, amount) => {
+                setLocalCharacter(prev => {
+                    const currentPoints = prev.essencePoints[stat];
+                    const newPoints = currentPoints + amount;
+                    
+                    const tempEssence = { ...prev.essencePoints, [stat]: newPoints };
+                    const newTotalSpent = Object.values(tempEssence).reduce((a, b) => a + b, 0);
+                    
+                    const originBonus = (!prev.isCrossover && originsData[prev.origin]?.bonus?.stat === stat) ? originsData[prev.origin].bonus.value : 0;
+                    const finalStatValue = 10 + newPoints + originBonus;
+
+                    if (newPoints < 0 || newTotalSpent > 4 || finalStatValue > 13) {
+                        return prev;
+                    }
+
+                    return { ...prev, essencePoints: tempEssence };
+                });
+            };
+
+             const handleSkillDieChange = (skillName, direction) => {
+                setLocalCharacter(prev => {
+                    const currentSkills = { ...prev.skillDice };
+                    const baseDie = baseSkillDice[skillName] || diceLadder[0];
+                    const currentDie = currentSkills[skillName] || baseDie;
+                    let newDie = currentDie;
+
+                    if (direction === 'increase') {
+                        const levelDie = levelDieMap[prev.level];
+                        const nextDie = getNextDie(currentDie);
+                        if (skillPointsSpent < startingSkillPoints && diceLadder.indexOf(nextDie) <= diceLadder.indexOf(levelDie)) {
+                            newDie = nextDie;
+                        }
+                    } else {
+                        newDie = getPrevDie(currentDie);
+                    }
+
+                    const updatedSkills = { ...currentSkills, [skillName]: newDie };
+                    if(newDie === baseDie) delete updatedSkills[skillName];
+                    let tempSpent = 0;
+                    for (const skill in updatedSkills) {
+                        const bDie = baseSkillDice[skill] || diceLadder[0];
+                        const cDie = updatedSkills[skill];
+                        tempSpent += diceLadder.indexOf(cDie) - diceLadder.indexOf(bDie);
+                    }
+                    if (tempSpent > startingSkillPoints) return prev;
+
+                    return { ...prev, skillDice: updatedSkills };
+                });
+            };
+            
+            const handlePerkToggle = (perkName) => {
+                setLocalCharacter(prev => {
+                    const newPerks = new Set(prev.selectedPerks);
+                    if (newPerks.has(perkName)) {
+                        newPerks.delete(perkName);
+                    } else if (prev.selectedPerks.length < 2) {
+                        newPerks.add(perkName);
+                    }
+                    return { ...prev, selectedPerks: Array.from(newPerks) };
+                });
+            };
+
+            const handleEquipmentToggle = (itemName) => {
+                setLocalCharacter(prev => {
+                    const newEquipment = new Set(prev.selectedEquipment);
+                    if (newEquipment.has(itemName)) {
+                        newEquipment.delete(itemName);
+                    } else if (prev.selectedEquipment.length < equipmentToChoose) {
+                        newEquipment.add(itemName);
+                    }
+                    return { ...prev, selectedEquipment: Array.from(newEquipment) };
+                });
+            };
+            
+            const renderStep = () => {
+                let currentStep = step;
+                switch (currentStep) {
+                    case 1: // Personal Details
+                        return (
+                            <div>
+                                <h2 className="text-3xl font-bold text-slate-800 mb-2 tracking-wide">Step 1: Personal Details</h2>
+                                <p className="text-slate-500 mb-6">Let's start with the basics.</p>
+                                <div className="space-y-4">
+                                    <input type="text" placeholder="Character Name" value={localCharacter.name} onChange={e => handleSelect('name', e.target.value)} className="w-full p-3 bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--theme-color)]"/>
+                                    <input type="text" placeholder="Pronouns" value={localCharacter.pronouns} onChange={e => handleSelect('pronouns', e.target.value)} className="w-full p-3 bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--theme-color)]"/>
+                                </div>
+                            </div>
+                        );
+                    case 2: // Crossover
+                         return (
+                            <div>
+                                <h2 className="text-3xl font-bold text-slate-800 mb-2 tracking-wide">Step 2: Crossover Character?</h2>
+                                <p className="text-slate-500 mb-6">Will this character be a standard Power Ranger or a Crossover character from another franchise like G.I. JOE or TRANSFORMERS?</p>
+                                <div className="space-y-3">
+                                   <ChoiceCard title="Standard Power Ranger" description="Create a character using only the Power Rangers Roleplaying Game rules." onSelect={() => {setLocalCharacter(prev => ({...prev, isCrossover: false})); setStep(3);}} isSelected={!localCharacter.isCrossover} />
+                                   <ChoiceCard title="Crossover Character" description="Replace your Origin with a Role from another game like G.I. JOE or TRANSFORMERS." onSelect={() => {setLocalCharacter(prev => ({...prev, isCrossover: true})); setStep(3);}} isSelected={localCharacter.isCrossover} />
+                                </div>
+                            </div>
+                        );
+                    case 3: // Origin or Crossover Role
+                        if (localCharacter.isCrossover) {
+                             return (
+                                <div>
+                                    <h2 className="text-3xl font-bold text-slate-800 mb-2 tracking-wide">Step 3: Choose Crossover Role</h2>
+                                    <p className="text-slate-500 mb-6">Select your Role from another franchise. This replaces your Power Ranger Origin.</p>
+                                    <div className="space-y-6">
+                                    {Object.entries(crossoverRolesData).map(([source, roles]) => (
+                                        <div key={source}>
+                                             <h3 className="text-xl font-bold text-slate-700 border-b border-slate-200 pb-1 mb-2 tracking-wide">{source}</h3>
+                                             <div className="space-y-3">
+                                                {Object.entries(roles).map(([name, data]) => (
+                                                    <ChoiceCard key={name} title={name} description={data.description} source={source} onSelect={() => handleSelect('crossoverRole', {source, name})} isSelected={localCharacter.crossoverRole?.name === name}/>
+                                                ))}
+                                             </div>
+                                        </div>
+                                    ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+                        return (
+                            <div>
+                                <h2 className="text-3xl font-bold text-slate-800 mb-2 tracking-wide">Step 3: Choose Your Origin</h2>
+                                <p className="text-slate-500 mb-6">Who were you before you became a Ranger?</p>
+                                <div className="space-y-3">
+                                    {Object.entries(originsData).map(([name, data]) => (
+                                        <ChoiceCard key={name} title={name} description={data.description} source={data.source} onSelect={() => handleSelect('origin', name)} isSelected={localCharacter.origin === name}/>
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    case 4: // Influence
+                        return (
+                            <div>
+                                <h2 className="text-3xl font-bold text-slate-800 mb-2 tracking-wide">Step 4: Choose Your Influences (2)</h2>
+                                <p className="text-slate-500 mb-6">What life experiences shaped your skills? This will also determine your Hang-Up.</p>
+                                <p style={{color: 'var(--theme-color)'}} className="font-bold mb-6">Selected {localCharacter.selectedInfluences.length} of 2.</p>
+                                {localCharacter.hangUp && (
+                                    <div className="bg-slate-100 p-3 rounded-lg mb-4">
+                                        <p className="text-sm font-bold text-slate-500">YOUR ASSIGNED HANG-UP:</p>
+                                        <h4 className="font-bold text-slate-800">{localCharacter.hangUp}</h4>
+                                        <p className="text-sm text-slate-600">{hangUpsData[localCharacter.hangUp].description}</p>
+                                    </div>
+                                )}
+                                <div className="space-y-3">
+                                    {Object.entries(influencesData).map(([name, data]) => {
+                                        const isSelected = localCharacter.selectedInfluences.includes(name);
+                                        const isDisabled = !isSelected && localCharacter.selectedInfluences.length >= 2;
+                                        return (
+                                            <ChoiceCard 
+                                                key={name} 
+                                                title={name} 
+                                                description={data.description} 
+                                                source={data.source} 
+                                                onSelect={() => handleInfluenceToggle(name)} 
+                                                isSelected={isSelected}
+                                                isDisabled={isDisabled}
+                                            />
+                                        )
+                                    })}
+                                </div>
+                            </div>
+                        );
+                    case 5: // Role
+                        return (
+                            <div>
+                                <h2 className="text-3xl font-bold text-slate-800 mb-2 tracking-wide">Step 5: Choose Your Ranger Role</h2>
+                                <p className="text-slate-500 mb-6">Your color determines your primary role on the team.</p>
+                                <div className="space-y-3">
+                                    {Object.entries(rolesData).map(([name, data]) => (
+                                        <ChoiceCard key={name} title={name} description={data.description} source={data.source} onSelect={() => handleSelect('role', name)} isSelected={localCharacter.role === name}/>
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    case 6: // Team Era
+                        return (
+                            <div>
+                                <h2 className="text-3xl font-bold text-slate-800 mb-2 tracking-wide">Step 6: Choose Your Team Era</h2>
+                                <p className="text-slate-500 mb-6">Which Power Rangers team do you belong to? This will determine your Zord.</p>
+                                <div className="space-y-3">
+                                    {Object.entries(teamsData).map(([name, data]) => (
+                                        <ChoiceCard key={name} title={name} description={data.description} source={data.source} onSelect={() => handleSelect('teamEra', name)} isSelected={localCharacter.teamEra === name}/>
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    case 7: // Essence Points
+                        return (
+                            <div>
+                                <h2 className="text-3xl font-bold text-slate-800 mb-2 tracking-wide">Step 7: Assign Essence Points</h2>
+                                <p className="text-slate-500 mb-2">You have 4 points to increase your starting Essence scores. No score can be raised above 13 during character creation.</p>
+                                <p style={{color: 'var(--theme-color)'}} className="font-bold mb-6">Points Remaining: {4 - totalEssencePointsSpent}</p>
+                                <div className="space-y-4">
+                                    {Object.keys(finalCharacterData.stats).map(stat => (
+                                        <div key={stat} className="bg-white p-4 rounded-xl flex justify-between items-center shadow-sm">
+                                            <span className="text-xl font-bold tracking-wider text-slate-800">{stat}</span>
+                                            <div className="flex items-center gap-4">
+                                                <button onClick={() => handleEssenceChange(stat, -1)} className="w-10 h-10 bg-slate-200 rounded-full font-bold text-xl text-slate-600 hover:bg-red-500 hover:text-white transition-colors">-</button>
+                                                <span className="text-2xl font-black w-8 text-center text-slate-900">{finalCharacterData.stats[stat]}</span>
+                                                <button onClick={() => handleEssenceChange(stat, 1)} className="w-10 h-10 bg-slate-200 rounded-full font-bold text-xl text-slate-600 hover:bg-green-500 hover:text-white transition-colors">+</button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    case 8: // Skills
+                        const levelDie = levelDieMap[localCharacter.level];
+                        return (
+                            <div>
+                                <h2 className="text-3xl font-bold text-slate-800 mb-2 tracking-wider">Step 8: Assign Skill Points</h2>
+                                <p className="text-slate-500 mb-2">You have {startingSkillPoints} points to improve your skills. At Level 1, your maximum skill die is a {levelDie}.</p>
+                                <p style={{color: 'var(--theme-color)'}} className="font-bold mb-6">Points Remaining: {startingSkillPoints - skillPointsSpent}</p>
+                                
+                                {Object.keys(baseSkillDice).length > 0 && (
+                                    <div className="mb-6">
+                                        <h3 className="text-lg font-bold text-slate-700">Automatic Skills</h3>
+                                        <div className="flex flex-wrap gap-2 mt-2">
+                                            {Object.entries(baseSkillDice).map(([skill, die]) => (
+                                                <div key={skill} className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-semibold">{skill} ({die})</div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className="space-y-4">
+                                    {Object.entries(skillsData).map(([category, skills]) => (
+                                        <div key={category}>
+                                            <h3 className="text-xl font-bold text-slate-700 border-b border-slate-200 pb-1 mb-2 tracking-wide">{category}</h3>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                {skills.map(skill => {
+                                                    const baseDie = baseSkillDice[skill.name] || diceLadder[0];
+                                                    const currentDie = finalCharacterData.skillDice[skill.name] || diceLadder[0];
+                                                    const nextDie = getNextDie(currentDie);
+                                                    const atMaxForLevel = diceLadder.indexOf(nextDie) > diceLadder.indexOf(levelDie);
+                                                    return (
+                                                        <div key={skill.name} className="p-3 rounded-lg bg-white flex justify-between items-center shadow-sm">
+                                                            <div>
+                                                                <span className={`font-bold text-slate-800 ${baseDie !== diceLadder[0] ? 'text-green-700' : ''}`}>{skill.name}</span>
+                                                                <p className="text-sm text-slate-500">{skill.description}</p>
+                                                            </div>
+                                                            <div className="flex items-center gap-2">
+                                                                <button onClick={() => handleSkillDieChange(skill.name, 'decrease')} disabled={currentDie === baseDie} className="w-8 h-8 bg-slate-200 rounded-full font-bold text-lg text-slate-600 hover:bg-red-500 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-slate-200">-</button>
+                                                                <span className="text-lg font-black w-10 text-center text-slate-900">{currentDie}</span>
+                                                                <button onClick={() => handleSkillDieChange(skill.name, 'increase')} disabled={skillPointsSpent >= startingSkillPoints || atMaxForLevel} className="w-8 h-8 bg-slate-200 rounded-full font-bold text-lg text-slate-600 hover:bg-green-500 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-slate-200">+</button>
+                                                            </div>
+                                                        </div>
+                                                    )
+                                                })}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    case 9: // Perks
+                        return (
+                            <div>
+                                <h2 className="text-3xl font-bold text-slate-800 mb-2 tracking-wider">Step 9: Select General Perks</h2>
+                                <p className="text-slate-500 mb-2">Choose two special talents that give you an edge.</p>
+                                <p style={{color: 'var(--theme-color)'}} className="font-bold mb-6">Selected {localCharacter.selectedPerks.length} of 2.</p>
+                                <div className="space-y-3">
+                                    {Object.entries(perksData).map(([name, data]) => {
+                                        const isSelected = localCharacter.selectedPerks.includes(name);
+                                        const isDisabled = !isSelected && localCharacter.selectedPerks.length >= 2;
+                                        return (
+                                            <ChoiceCard 
+                                                key={name} 
+                                                title={name}
+                                                description={data.description}
+                                                requires={data.requires}
+                                                onSelect={() => handlePerkToggle(name)}
+                                                isSelected={isSelected}
+                                                isDisabled={isDisabled}
+                                            />
+                                        )
+                                    })}
+                                </div>
+                            </div>
+                        );
+                    case 10: // Equipment
+                        const teamGear = equipmentData[localCharacter.teamEra] || [];
+                        const genericGear = equipmentData["Generic"];
+                        const availableGear = [...teamGear, ...genericGear];
+                        return (
+                            <div>
+                                <h2 className="text-3xl font-bold text-slate-800 mb-2 tracking-wider">Step 10: Select Equipment</h2>
+                                <p className="text-slate-500 mb-2">You get Standard Issue items automatically. Choose {equipmentToChoose} additional items from your Team-Specific Gear or the Generic list.</p>
+                                <p style={{color: 'var(--theme-color)'}} className="font-bold mb-6">Selected {localCharacter.selectedEquipment.length} of {equipmentToChoose}.</p>
+
+                                <div className="mb-6">
+                                    <h3 className="text-lg font-bold text-slate-700">Standard Issue</h3>
+                                    <div className="mt-2 space-y-2">
+                                        {equipmentData["Standard Issue"].map(item => (
+                                            <div key={item.name} className="p-3 rounded-lg bg-green-50 border border-green-200">
+                                                <span className="font-bold text-green-800">{item.name}</span>
+                                                <p className="text-sm text-green-700">{item.effects || item.description}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <h3 className="text-lg font-bold text-slate-700">Specialized & Team Gear</h3>
+                                    <div className="space-y-2 mt-2">
+                                        {availableGear.map(item => {
+                                            const isSelected = localCharacter.selectedEquipment.includes(item.name);
+                                            const isDisabled = !isSelected && localCharacter.selectedEquipment.length >= equipmentToChoose;
+                                            return (
+                                                <button key={item.name} onClick={() => handleEquipmentToggle(item.name)} disabled={isDisabled}
+                                                    className={`p-3 w-full rounded-lg text-left transition-all border-2 ${
+                                                        isSelected ? 'bg-white border-[var(--theme-color)] shadow-md' :
+                                                        isDisabled ? 'bg-slate-100 border-transparent opacity-50 cursor-not-allowed' :
+                                                        'bg-white border-transparent hover:border-slate-300'
+                                                    }`}
+                                                >
+                                                    <span className="font-bold text-slate-800">{item.name}</span>
+                                                    <p className="text-sm text-slate-500">{item.effects || item.description}</p>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    default:
+                        return <p>Finished!</p>;
+                }
+            };
+            
+            const canProceed = () => {
+                switch(step) {
+                    case 1: return localCharacter.name.length > 0;
+                    case 2: return true;
+                    case 3: return localCharacter.isCrossover ? localCharacter.crossoverRole !== null : localCharacter.origin !== null;
+                    case 4: return localCharacter.selectedInfluences.length === 2;
+                    case 5: return localCharacter.role !== null;
+                    case 6: return localCharacter.teamEra !== null;
+                    case 7: return totalEssencePointsSpent === 4;
+                    case 8: return skillPointsSpent === startingSkillPoints;
+                    case 9: return localCharacter.selectedPerks.length >= 2;
+                    case 10: return localCharacter.selectedEquipment.length === equipmentToChoose;
+                    default: return false;
+                }
+            };
+
+            return (
+                <div className="grid md:grid-cols-3 gap-8">
+                    <div className="md:col-span-2 p-6 bg-white/60 backdrop-blur-xl rounded-2xl border border-white/30 shadow-lg">
+                        {renderStep()}
+                        <div className="mt-8 flex justify-between items-center">
+                            <div>
+                                {step > 1 && <button onClick={() => setStep(s => s - 1)} className="px-6 py-3 bg-slate-200 text-slate-700 rounded-xl hover:bg-slate-300 transition-colors font-bold">Back</button>}
+                            </div>
+                            <div className="text-sm text-slate-500 font-medium">
+                                {`Step ${step} of 10`}
+                            </div>
+                            <div>
+                                {step < 10 && <button onClick={() => setStep(s => s + 1)} disabled={!canProceed()} style={{backgroundColor: canProceed() ? 'var(--theme-color)' : '', color: canProceed() ? 'var(--theme-contrast-color)' : ''}} className="px-6 py-3 font-bold rounded-xl transition-all disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed">Next</button>}
+                                {step === 10 && <button onClick={() => finishCreation(finalCharacterData)} disabled={!canProceed()} className="px-6 py-3 bg-green-500 text-white font-bold rounded-xl hover:bg-green-600 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors">Finish Character</button>}
+                            </div>
+                        </div>
+                    </div>
+                    <div className="md:col-span-1">
+                        <StatDisplay character={finalCharacterData} />
+                    </div>
+                </div>
+            );
+        };
+
+        const DiceRollerModal = ({ isOpen, onClose, rollTitle, rollData }) => {
+            const initialDieIndex = rollData.dieIndex || 0;
+
+            const [edgeLevel, setEdgeLevel] = useState(0);
+            const [result, setResult] = useState(null);
+
+            useEffect(() => {
+                if (isOpen) {
+                    setEdgeLevel(0); // Reset on open
+                    doRoll(0); // Perform initial roll
+                }
+            }, [isOpen, rollData]);
+
+            const handleEdge = () => setEdgeLevel(l => Math.min(l + 1, diceLadder.length - 1 - initialDieIndex));
+            const handleSnag = () => setEdgeLevel(l => Math.max(l - 1, -initialDieIndex));
+
+            const doRoll = (currentEdge) => {
+                const { rollType, baseModifier } = rollData;
+                const d20Roll = Math.floor(Math.random() * 20) + 1;
+                let total = d20Roll + baseModifier;
+                const rolls = [{ type: 'd20', value: d20Roll }];
+
+                if (rollType === 'skill') {
+                    const currentDieIndex = Math.max(0, Math.min(diceLadder.length - 1, initialDieIndex + currentEdge));
+                    const skillDie = diceLadder[currentDieIndex];
+                    const dieSides = parseInt(skillDie.substring(1));
+                    const skillDieRoll = Math.floor(Math.random() * dieSides) + 1;
+                    total += skillDieRoll;
+                    rolls.push({ type: `${skillDie}`, value: skillDieRoll });
+                }
+                
+                setResult({ total, rolls });
+            };
+
+            const currentDieIndex = Math.max(0, Math.min(diceLadder.length - 1, initialDieIndex + edgeLevel));
+            const currentSkillDie = diceLadder[currentDieIndex];
+            const modifierString = rollData.baseModifier >= 0 ? `+${rollData.baseModifier}` : `${rollData.baseModifier}`;
+            const formula = rollData.rollType === 'skill' 
+                ? `1d20 + 1${currentSkillDie} ${modifierString}`
+                : `1d20 ${modifierString}`;
+
+            if (!isOpen) return null;
+
+            return (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={onClose}>
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 text-center border-4 border-[var(--theme-color)]" onClick={e => e.stopPropagation()}>
+                        <h3 className="text-2xl font-bold text-slate-800 mb-2">{rollTitle}</h3>
+                        <p className="text-sm text-slate-500 mb-4 font-mono">{formula}</p>
+                        
+                        {rollData.rollType === 'skill' && (
+                             <div className="flex items-center justify-center gap-4 mb-4">
+                                <button onClick={handleSnag} className="w-12 h-12 bg-red-500 text-white rounded-full font-bold text-2xl">-</button>
+                                <div className="text-center">
+                                    <div className="font-bold text-lg">{currentSkillDie}</div>
+                                    <div className="text-xs uppercase text-slate-500">Skill Die</div>
+                                </div>
+                                <button onClick={handleEdge} className="w-12 h-12 bg-green-500 text-white rounded-full font-bold text-2xl">+</button>
+                            </div>
+                        )}
+                        
+                        {result && (
+                            <div className="mb-6">
+                                <div className="text-7xl font-black text-slate-900 mb-4">{result.total}</div>
+                                <div className="flex justify-center items-center flex-wrap gap-2 text-slate-600">
+                                    {result.rolls.map((r, i) => (
+                                        <React.Fragment key={i}>
+                                            <span className={`px-2 py-1 rounded-md text-sm font-bold ${r.value === 1 && r.type === 'd20' ? 'bg-red-100 text-red-700' : r.value === 20 && r.type === 'd20' ? 'bg-green-100 text-green-700' : 'bg-slate-100'}`}>
+                                                {r.value}
+                                                <span className="text-xs opacity-60"> ({r.type})</span>
+                                            </span>
+                                            {i < result.rolls.length - 1 && <span className="font-bold">+</span>}
+                                        </React.Fragment>
+                                    ))}
+                                    <span className="font-bold">+</span>
+                                    <span className="px-2 py-1 rounded-md text-sm font-bold bg-slate-100">{rollData.baseModifier}</span>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="flex gap-4">
+                            <button onClick={() => doRoll(edgeLevel)} style={{backgroundColor: 'var(--theme-color)', color: 'var(--theme-contrast-color)'}} className="w-full px-6 py-3 font-bold rounded-xl transition-all">
+                                Roll Again
+                            </button>
+                            <button onClick={onClose} className="w-full px-6 py-3 bg-slate-200 text-slate-700 rounded-xl hover:bg-slate-300 transition-colors font-bold">
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        
+        const LevelUpModal = ({ isOpen, onClose, character, onLevelUp, setThemeAndContrastColor }) => {
+            const nextLevel = character.level + 1;
+            const progression = levelProgression[nextLevel];
+            const [selections, setSelections] = useState({
+                essence: null,
+                skillToUpgrade: null,
+                perk: null,
+                role: character.role,
+            });
+
+            useEffect(() => {
+                if (isOpen) {
+                    setSelections({
+                        essence: null,
+                        skillToUpgrade: null,
+                        perk: null,
+                        role: character.role,
+                    });
+                }
+            }, [isOpen, character.role]);
+
+            if (!isOpen || !progression) return null;
+
+            const canConfirm = () => {
+                if (progression.essence > 0 && !selections.essence) return false;
+                if (progression.skills > 0 && !selections.skillToUpgrade) return false;
+                if (progression.perks > 0 && !selections.perk) return false;
+                return true;
+            };
+
+            const handleConfirm = () => {
+                const updatedCharacter = { ...character };
+
+                updatedCharacter.level = nextLevel;
+
+                const hpGained = progression.hpGain;
+                const baseMaxHpBeforeLevelUp = updatedCharacter.baseMaxHp || updatedCharacter.maxHp;
+                const newBaseMaxHp = baseMaxHpBeforeLevelUp + hpGained;
+                updatedCharacter.baseMaxHp = newBaseMaxHp;
+                updatedCharacter.maxHp = newBaseMaxHp; 
+                updatedCharacter.currentHp += hpGained;
+                
+                if (selections.essence) {
+                    updatedCharacter.stats[selections.essence]++;
+                }
+                
+                if (selections.skillToUpgrade) {
+                    const currentDie = updatedCharacter.skillDice[selections.skillToUpgrade] || diceLadder[0];
+                    updatedCharacter.skillDice[selections.skillToUpgrade] = getNextDie(currentDie);
+                }
+
+                if (selections.perk) {
+                    updatedCharacter.selectedPerks.push(selections.perk);
+                }
+
+                if (selections.role !== character.role) {
+                    updatedCharacter.role = selections.role;
+                    const colorName = selections.role.split(' ')[0].toLowerCase();
+                    const rangerColors = { red: '#ef4444', blue: '#3b82f6', black: '#4b5563', yellow: '#f59e0b', pink: '#ec4899', green: '#22c55e', white: '#e5e7eb', gold: '#fBBF24', silver: '#d1d5db', phantom: '#a78bfa', purple: '#a855f7', orange: '#f97316', quantum: '#60a5fa' };
+                    setThemeAndContrastColor(rangerColors[colorName] || '#ca8a04');
+                }
+
+                onLevelUp(updatedCharacter);
+                onClose();
+            };
+
+            const nextLevelDie = levelDieMap[nextLevel];
+            const availablePerks = Object.keys(perksData).filter(p => !character.selectedPerks.includes(p));
+
+            return (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={onClose}>
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-6 border-4 border-[var(--theme-color)]" onClick={e => e.stopPropagation()}>
+                        <div className="text-center">
+                            <h2 className="text-3xl font-black text-slate-800">Congratulations!</h2>
+                            <p className="text-xl font-bold text-slate-600 mb-4">You've reached Level {nextLevel}!</p>
+                        </div>
+
+                        <div className="space-y-4">
+                            <div className="bg-slate-100 p-3 rounded-lg">
+                                <h3 className="font-bold text-slate-800">Health Increased</h3>
+                                <p className="text-sm text-slate-600">Your Maximum Health increases by {progression.hpGain}. It has been automatically applied.</p>
+                            </div>
+
+                            {progression.essence > 0 && (
+                                <div className="bg-slate-100 p-3 rounded-lg">
+                                    <h3 className="font-bold text-slate-800">Essence Score Increase</h3>
+                                    <p className="text-sm text-slate-600 mb-2">Choose one Essence Score to increase by 1.</p>
+                                    <div className="grid grid-cols-4 gap-2">
+                                        {Object.keys(character.stats).map(stat => (
+                                            <button key={stat} onClick={() => setSelections(s => ({...s, essence: stat}))} className={`w-full p-2 text-sm font-bold rounded ${selections.essence === stat ? 'bg-[var(--theme-color)] text-[var(--theme-contrast-color)]' : 'bg-slate-200 hover:bg-slate-300'}`}>{stat}</button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                             {progression.skills > 0 && (
+                                <div className="bg-slate-100 p-3 rounded-lg">
+                                    <h3 className="font-bold text-slate-800">Skill Upgrade</h3>
+                                    <p className="text-sm text-slate-600 mb-2">Choose one skill to upgrade. Max skill die for Level {nextLevel} is {nextLevelDie}.</p>
+                                    <select onChange={e => setSelections(s => ({...s, skillToUpgrade: e.target.value}))} defaultValue="" className="w-full p-2 border border-slate-300 rounded-md">
+                                        <option value="" disabled>Select a skill to upgrade...</option>
+                                        {allSkillsList
+                                            .filter(skill => {
+                                                const currentDie = character.skillDice[skill.name] || 'd2';
+                                                const nextDie = getNextDie(currentDie);
+                                                return nextDie !== currentDie && diceLadder.indexOf(nextDie) <= diceLadder.indexOf(nextLevelDie);
+                                            })
+                                            .map(skill => {
+                                                const currentDie = character.skillDice[skill.name] || 'd2';
+                                                return <option key={skill.name} value={skill.name}>{skill.name} ({currentDie} → {getNextDie(currentDie)})</option>
+                                            })
+                                        }
+                                    </select>
+                                </div>
+                            )}
+                            
+                            {progression.perks > 0 && (
+                                <div className="bg-slate-100 p-3 rounded-lg">
+                                    <h3 className="font-bold text-slate-800">New General Perk</h3>
+                                    <p className="text-sm text-slate-600 mb-2">Choose a new General Perk.</p>
+                                    <select onChange={e => setSelections(s => ({...s, perk: e.target.value}))} defaultValue="" className="w-full p-2 border border-slate-300 rounded-md">
+                                        <option value="" disabled>Select a perk...</option>
+                                        {availablePerks.map(perk => <option key={perk} value={perk}>{perk}</option>)}
+                                    </select>
+                                </div>
+                            )}
+                            
+                            {nextLevel >= 5 && (
+                                 <div className="bg-slate-100 p-3 rounded-lg">
+                                    <h3 className="font-bold text-slate-800">Spectrum Ranger</h3>
+                                    <p className="text-sm text-slate-600 mb-2">You can shift your Ranger color. This will change your Role Perks.</p>
+                                    <select onChange={e => setSelections(s => ({...s, role: e.target.value}))} value={selections.role} className="w-full p-2 border border-slate-300 rounded-md">
+                                        {Object.keys(rolesData).map(roleName => <option key={roleName} value={roleName}>{roleName}</option>)}
+                                    </select>
+                                </div>
+                            )}
+
+                            <div className="bg-slate-100 p-3 rounded-lg">
+                                <h3 className="font-bold text-slate-800">New Role Perk Gained</h3>
+                                {(rolesData[selections.role].rolePerks.filter(p => p.level === nextLevel).length > 0) ?
+                                  rolesData[selections.role].rolePerks.filter(p => p.level === nextLevel).map(perk => (
+                                    <div key={perk.name}><p className="text-sm text-slate-600"><strong>{perk.name}:</strong> {perk.description}</p></div>
+                                )) : <p className="text-sm text-slate-600">No new Role Perk at this level for this Role.</p>}
+                            </div>
+                        </div>
+
+                        <div className="mt-6 flex justify-end gap-4">
+                            <button onClick={onClose} className="px-6 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 font-bold">Cancel</button>
+                            <button onClick={handleConfirm} disabled={!canConfirm()} className="px-6 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 font-bold disabled:bg-slate-300 disabled:cursor-not-allowed">
+                                Confirm Level Up
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+
+        const CharacterSheet = ({ character, backToMenu, setThemeAndContrastColor }) => {
+            const [activeTab, setActiveTab] = useState('core');
+            const [isMorphed, setIsMorphed] = useState(false);
+            const [isDiceModalOpen, setIsDiceModalOpen] = useState(false);
+            const [isLevelUpModalOpen, setIsLevelUpModalOpen] = useState(false);
+            const [showMegazord, setShowMegazord] = useState(false);
+            const [currentRoll, setCurrentRoll] = useState({ data: {}, title: '' });
+            const [sheetCharacter, setSheetCharacter] = useState(character);
+            const [conditions, setConditions] = useState(() => conditionsList.reduce((acc, c) => ({...acc, [c]: false}), {}));
+
+            const handleConditionToggle = (condition) => {
+                setConditions(prev => ({...prev, [condition]: !prev[condition]}));
+            };
+
+            const handleSave = () => {
+                const dataStr = JSON.stringify(sheetCharacter, null, 2);
+                const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+        
+                const exportFileDefaultName = `${sheetCharacter.name || 'ranger'}_save.json`;
+        
+                const linkElement = document.createElement('a');
+                linkElement.setAttribute('href', dataUri);
+                linkElement.setAttribute('download', exportFileDefaultName);
+                linkElement.click();
+            };
+
+            const morphedCharacter = useMemo(() => {
+                const baseChar = sheetCharacter;
+
+                if (!isMorphed) {
+                    return { ...baseChar, maxHp: baseChar.baseMaxHp || baseChar.maxHp };
+                }
+
+                const armorBonus = rolesData[baseChar.role]?.armor || 0;
+                const newDefenses = {
+                    ...baseChar.defenses,
+                    Toughness: baseChar.defenses.Toughness + armorBonus,
+                };
+
+                return {
+                    ...baseChar,
+                    defenses: newDefenses,
+                    maxHp: (baseChar.baseMaxHp || baseChar.maxHp) * 2,
+                };
+            }, [sheetCharacter, isMorphed]);
+            
+            const handleHealthChange = (amount) => {
+                setSheetCharacter(prev => {
+                    const newHp = Math.max(0, Math.min(prev.currentHp + amount, morphedCharacter.maxHp));
+                    return { ...prev, currentHp: newHp };
+                });
+            };
+
+            const toggleMorph = () => {
+                setIsMorphed(isCurrentlyMorphed => {
+                    const nextMorphState = !isCurrentlyMorphed;
+                    setSheetCharacter(prev => {
+                        const baseMaxHp = prev.baseMaxHp || prev.maxHp;
+                        const healthPercent = prev.maxHp > 0 ? (prev.currentHp / prev.maxHp) : 1;
+
+                        if (nextMorphState) { // Morphing
+                            const newMaxHp = baseMaxHp * 2;
+                            return {
+                                ...prev,
+                                baseMaxHp: baseMaxHp, // store base HP
+                                maxHp: newMaxHp,
+                                currentHp: Math.round(newMaxHp * healthPercent)
+                            };
+                        } else { // Demorphing
+                             return {
+                                ...prev,
+                                maxHp: baseMaxHp,
+                                currentHp: Math.round(baseMaxHp * healthPercent)
+                            };
+                        }
+                    });
+                    return nextMorphState;
+                });
+            };
+
+            const handleRoll = (data, title) => {
+                setCurrentRoll({ data, title });
+                setIsDiceModalOpen(true);
+            };
+
+            const SheetBox = ({ title, children, className = "" }) => (
+                <div className={`bg-slate-100 p-4 rounded-xl ${className}`}>
+                    <h3 style={{color: 'var(--theme-color)'}} className="text-sm font-black uppercase tracking-wider mb-2">{title}</h3>
+                    {children}
+                </div>
+            );
+
+            const StatBox = ({ label, value, onRoll, children }) => (
+                <div className="text-center">
+                    <button 
+                        onClick={onRoll} 
+                        disabled={!onRoll} 
+                        className="p-2 rounded-lg w-full transition-colors hover:bg-slate-200/70 disabled:hover:bg-transparent disabled:cursor-default"
+                    >
+                        <div className="text-3xl font-black text-slate-800">{value}</div>
+                        <div className="text-xs text-slate-500 uppercase font-bold tracking-wider">{label}</div>
+                    </button>
+                    {children}
+                </div>
+            );
+            
+            const TabButton = ({ tabName, children }) => (
+                <button 
+                    onClick={() => setActiveTab(tabName)}
+                    className={`px-4 py-2 font-bold rounded-t-lg transition-colors text-sm ${activeTab === tabName ? 'bg-slate-200/80 text-[var(--theme-color)]' : 'bg-transparent text-slate-500 hover:bg-slate-200/50'}`}
+                >
+                    {children}
+                </button>
+            );
+
+            const getWeaponAttackBonus = (weaponName, weaponSkill) => {
+                const skill = weaponSkill || "Finesse"; // Default
+                const statName = Object.keys(skillsData).find(stat => skillsData[stat].some(s => s.name === skill));
+                if(!statName) return 0;
+                const statValue = morphedCharacter.stats[statName];
+                return Math.floor(statValue / 2) - 5;
+            };
+            
+            const renderTabContent = () => {
+                switch(activeTab) {
+                    case 'combat':
+                        const allPossibleEquipment = [
+                            ...equipmentData["Standard Issue"],
+                            ...equipmentData["Generic"],
+                            ...(equipmentData[morphedCharacter.teamEra] || [])
+                        ];
+                        return (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                               <SheetBox title="Combat Maneuvers" className="md:col-span-2">
+                                    <ul className="text-sm text-slate-600 space-y-2">
+                                        {Object.entries(combatManeuvers).map(([name, desc]) => (
+                                             <li key={name}><strong>{name}:</strong> {desc}</li>
+                                        ))}
+                                    </ul>
+                                </SheetBox>
+                                <SheetBox title="Conditions Tracker">
+                                    <div className="text-sm text-slate-600 space-y-1 columns-2">
+                                        {conditionsList.map(condition => (
+                                            <label key={condition} className="flex items-center space-x-2">
+                                                <input 
+                                                    type="checkbox" 
+                                                    checked={conditions[condition]} 
+                                                    onChange={() => handleConditionToggle(condition)}
+                                                    className="form-checkbox h-4 w-4 rounded text-[var(--theme-color)] focus:ring-[var(--theme-color)]"
+                                                />
+                                                <span className={conditions[condition] ? 'font-bold' : ''}>{condition}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                </SheetBox>
+                                <SheetBox title="Weapons" className="md:col-span-2">
+                                <table className="w-full text-left text-sm">
+                                    <thead className="text-slate-500">
+                                        <tr className="border-b border-slate-200">
+                                            <th className="p-2 font-medium">Weapon</th>
+                                            <th className="p-2 text-center font-medium">Range</th>
+                                            <th className="p-2 text-center font-medium">Attack Roll</th>
+                                            <th className="p-2 text-center font-medium">Damage Roll</th>
+                                            <th className="p-2 font-medium">Effects</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="text-slate-700">
+                                        {morphedCharacter.allEquipment.map(name => {
+                                            const item = allPossibleEquipment.find(i => i.name === name);
+                                            if (!item || item.type !== 'Weapon') return null;
+                                            
+                                            const attackModifier = getWeaponAttackBonus(name, item.skill);
+                                            const skillDie = morphedCharacter.skillDice[item.skill] || 'd2';
+                                            const dieIndex = diceLadder.indexOf(skillDie);
+                                            const attackModifierString = attackModifier >= 0 ? `+${attackModifier}` : `${attackModifier}`;
+                                            
+                                            const damageModifierValue = item.damageMod ? Math.floor(morphedCharacter.stats[item.damageMod] / 2) - 5 : 0;
+                                            const damageModifierString = damageModifierValue > 0 ? `+${damageModifierValue}` : (damageModifierValue < 0 ? `${damageModifierValue}` : '');
+                                            const damageFormula = `${item.damage}${damageModifierString}`;
+
+                                            return (
+                                                <tr key={name} className="border-b border-slate-200 last:border-b-0">
+                                                    <td className="p-2 font-bold">{name}</td>
+                                                    <td className="p-2 text-center">{item.range}</td>
+                                                    <td className="p-2 text-center font-bold">
+                                                        <button 
+                                                            onClick={() => handleRoll({ rollType: 'skill', dieIndex, baseModifier: attackModifier }, `${name} Attack`)} 
+                                                            className="w-full h-full px-3 py-1 rounded-md bg-slate-200 hover:bg-[var(--theme-color)] hover:text-[var(--theme-contrast-color)] transition-all"
+                                                        >
+                                                            d20+{skillDie}{attackModifierString}
+                                                        </button>
+                                                    </td>
+                                                    <td className="p-2 text-center">
+                                                        <button 
+                                                            onClick={() => handleRoll({ rollType: 'damage', formula: damageFormula }, `${name} Damage`)} 
+                                                            className="w-full h-full px-3 py-1 rounded-md font-bold bg-slate-200 hover:bg-red-500 hover:text-white transition-all"
+                                                        >
+                                                          {damageFormula}
+                                                        </button>
+                                                    </td>
+                                                    <td className="p-2">{item.effects}</td>
+                                                </tr>
+                                            )
+                                        }).filter(Boolean)}
+                                        {(() => {
+                                            const skillDie = morphedCharacter.skillDice["Unarmed"] || 'd2';
+                                            const dieIndex = diceLadder.indexOf(skillDie);
+                                            const attackModifier = getWeaponAttackBonus("Unarmed Strike", "Unarmed");
+                                            const attackModifierString = attackModifier >= 0 ? `+${attackModifier}` : `${attackModifier}`;
+                                            
+                                            const damageModifierValue = Math.floor(morphedCharacter.stats.Strength / 2) - 5;
+                                            const damageModifierString = damageModifierValue > 0 ? `+${damageModifierValue}` : (damageModifierValue < 0 ? `${damageModifierValue}` : '');
+                                            const damageFormula = `1d4${damageModifierString}`;
+
+                                            return (
+                                                <tr className="border-b-0">
+                                                    <td className="p-2 font-bold">Unarmed Strike</td>
+                                                    <td className="p-2 text-center">Melee</td>
+                                                    <td className="p-2 text-center font-bold">
+                                                        <button 
+                                                             onClick={() => handleRoll({ rollType: 'skill', dieIndex, baseModifier: attackModifier }, `Unarmed Attack`)} 
+                                                            className="w-full h-full px-3 py-1 rounded-md bg-slate-200 hover:bg-[var(--theme-color)] hover:text-[var(--theme-contrast-color)] transition-all"
+                                                        >
+                                                            d20+{skillDie}{attackModifierString}
+                                                        </button>
+                                                    </td>
+                                                    <td className="p-2 text-center">
+                                                        <button 
+                                                            onClick={() => handleRoll({ rollType: 'damage', formula: damageFormula }, `Unarmed Damage`)} 
+                                                            className="w-full h-full px-3 py-1 rounded-md font-bold bg-slate-200 hover:bg-red-500 hover:text-white transition-all"
+                                                        >
+                                                          {damageFormula}
+                                                        </button>
+                                                    </td>
+                                                    <td className="p-2">Your fists.</td>
+                                                </tr>
+                                            )
+                                        })()}
+                                    </tbody>
+                                </table>
+                                </SheetBox>
+                            </div>
+                        );
+                    case 'perks':
+                        return (
+                            <div className="space-y-4">
+                                <SheetBox title="Role Perks">
+                                    <ul className="space-y-3">
+                                        {rolesData[morphedCharacter.role].rolePerks.filter(p => p.level <= morphedCharacter.level).map(perk => (
+                                            <li key={perk.name}>
+                                                <strong className="text-md text-slate-800">{perk.name} (Lvl {perk.level})</strong>
+                                                <p className="text-sm text-slate-600">{perk.description}</p>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </SheetBox>
+                                <SheetBox title="General Perks">
+                                    <ul className="space-y-4">
+                                        {morphedCharacter.selectedPerks.sort().map(perk => (
+                                            <li key={perk}>
+                                                <strong className="text-md text-slate-800">{perk}</strong>
+                                                <p className="text-sm text-slate-600">{perksData[perk]?.description}</p>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </SheetBox>
+                            </div>
+                        );
+                    case 'gear':
+                         const allPossibleGear = [
+                            ...equipmentData["Standard Issue"],
+                            ...equipmentData["Generic"],
+                            ...(equipmentData[morphedCharacter.teamEra] || [])
+                        ];
+                        return (
+                            <SheetBox title="Inventory">
+                                <ul className="text-sm space-y-3">
+                                    {morphedCharacter.allEquipment?.map(item => {
+                                        const itemData = allPossibleGear.find(i => i.name === item);
+                                        return (
+                                            <li key={item}>
+                                                <strong className="text-md text-slate-800">{item}</strong>
+                                                <p className="text-xs text-slate-500">{itemData?.description}</p>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </SheetBox>
+                        );
+                     case 'zord':
+                        const zord = zordsData[morphedCharacter.teamEra] && zordsData[morphedCharacter.teamEra][morphedCharacter.role];
+                        const currentMegazord = megazordData[morphedCharacter.teamEra];
+                        return (
+                           <div className="space-y-4">
+                                {zord ? (
+                                    <SheetBox title="Assigned Zord">
+                                        <div className="bg-slate-200 p-4 rounded-lg">
+                                            <h4 className="text-2xl font-black text-slate-800">{zord.name}</h4>
+                                            <div className="grid grid-cols-3 gap-4 mt-2 text-center">
+                                                <div><div className="text-2xl font-bold">{zord.hp}</div><div className="text-xs uppercase font-semibold">Health</div></div>
+                                                <div><div className="text-2xl font-bold">{zord.toughness}</div><div className="text-xs uppercase font-semibold">Toughness</div></div>
+                                                <div><div className="text-2xl font-bold">{zord.speed}</div><div className="text-xs uppercase font-semibold">Speed</div></div>
+                                            </div>
+                                        </div>
+                                        <div className="mt-4">
+                                            <h5 className="font-bold text-slate-700">Weapon Systems</h5>
+                                            <table className="w-full text-left text-sm mt-2">
+                                                <thead className="text-slate-500"><tr className="border-b border-slate-200"><th className="p-2 font-medium">Weapon</th><th className="p-2 text-center font-medium">Damage Roll</th></tr></thead>
+                                                <tbody className="text-slate-700">
+                                                    {zord.weapons.map(weapon => (
+                                                        <tr key={weapon.name} className="border-b border-slate-200 last:border-b-0">
+                                                            <td className="p-2 font-bold">{weapon.name}</td>
+                                                            <td className="p-2 text-center">
+                                                                <button onClick={() => handleRoll({rollType: 'damage', formula: weapon.damage}, `${zord.name} - ${weapon.name}`)} className="w-full max-w-[100px] mx-auto h-full px-3 py-1 rounded-md font-bold bg-slate-200 hover:bg-red-500 hover:text-white transition-all">{weapon.damage}</button>
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </SheetBox>
+                                ) : <SheetBox title="Zord Hangar"><p>No Zord data available for this Role on this Team.</p></SheetBox>}
+                                
+                                {currentMegazord && <SheetBox title="Megazord Formation">
+                                    {!showMegazord ? (
+                                        <button onClick={() => setShowMegazord(true)} className="w-full px-6 py-4 bg-slate-800 text-white font-bold tracking-wider rounded-xl shadow-lg transition-all transform hover:scale-105">
+                                            Form {currentMegazord.name}!
+                                        </button>
+                                    ) : (
+                                        <>
+                                            <div className="bg-slate-200 p-4 rounded-lg">
+                                                <h4 className="text-2xl font-black text-slate-800">{currentMegazord.name}</h4>
+                                                <div className="grid grid-cols-3 gap-4 mt-2 text-center">
+                                                    <div><div className="text-2xl font-bold">{currentMegazord.hp}</div><div className="text-xs uppercase font-semibold">Health</div></div>
+                                                    <div><div className="text-2xl font-bold">{currentMegazord.toughness}</div><div className="text-xs uppercase font-semibold">Toughness</div></div>
+                                                    <div><div className="text-2xl font-bold">{currentMegazord.speed}</div><div className="text-xs uppercase font-semibold">Speed</div></div>
+                                                </div>
+                                            </div>
+                                            <div className="mt-4">
+                                                <h5 className="font-bold text-slate-700">Weapon Systems</h5>
+                                                <table className="w-full text-left text-sm mt-2">
+                                                    <thead className="text-slate-500"><tr className="border-b border-slate-200"><th className="p-2 font-medium">Weapon</th><th className="p-2 text-center font-medium">Damage Roll</th></tr></thead>
+                                                    <tbody className="text-slate-700">
+                                                        {currentMegazord.weapons.map(weapon => (
+                                                            <tr key={weapon.name} className="border-b border-slate-200 last:border-b-0">
+                                                                <td className="p-2 font-bold">{weapon.name}</td>
+                                                                <td className="p-2 text-center">
+                                                                    <button onClick={() => handleRoll({rollType: 'damage', formula: weapon.damage}, `${currentMegazord.name} - ${weapon.name}`)} className="w-full max-w-[100px] mx-auto h-full px-3 py-1 rounded-md font-bold bg-slate-200 hover:bg-red-500 hover:text-white transition-all">{weapon.damage}</button>
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </>
+                                    )}
+                                </SheetBox>}
+                           </div>
+                        );
+                    case 'core':
+                    default:
+                        return (
+                            <div className="grid grid-cols-12 gap-4">
+                                {/* Left Column */}
+                                <div className="col-span-3 space-y-4 flex flex-col">
+                                    <SheetBox title="Status">
+                                        <div className="grid grid-cols-1 gap-2">
+                                            <StatBox label="Health" value={`${sheetCharacter.currentHp} / ${morphedCharacter.maxHp}`}>
+                                                <div className="flex justify-center items-center gap-2 mt-1">
+                                                    <button onClick={() => handleHealthChange(-1)} className="w-8 h-8 bg-slate-200 rounded-full font-bold text-lg text-slate-600 hover:bg-red-500 hover:text-white transition-colors">-</button>
+                                                    <button onClick={() => handleHealthChange(1)} className="w-8 h-8 bg-slate-200 rounded-full font-bold text-lg text-slate-600 hover:bg-green-500 hover:text-white transition-colors">+</button>
+                                                </div>
+                                            </StatBox>
+                                            <StatBox label="Movement" value={`${morphedCharacter.movement} ft.`} />
+                                        </div>
+                                    </SheetBox>
+                                    <SheetBox title="Defenses">
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {Object.entries(morphedCharacter.defenses).map(([defense, value]) => {
+                                                const statName = defense === 'Toughness' ? 'Strength' : defense === 'Evasion' ? 'Speed' : defense === 'Willpower' ? 'Smarts' : 'Social';
+                                                const statValue = morphedCharacter.stats[statName];
+                                                const modifier = Math.floor(statValue / 2) - 5;
+                                                return <StatBox key={defense} label={defense} value={value} onRoll={() => handleRoll({ rollType: 'stat', baseModifier: modifier }, `${defense} Save`)} />
+                                            })}
+                                        </div>
+                                    </SheetBox>
+                                </div>
+                    
+                                {/* Center Column */}
+                                <div className="col-span-5 space-y-4">
+                                    {Object.entries(morphedCharacter.stats).map(([stat, value]) => {
+                                        const modifier = Math.floor(value / 2) - 5;
+                                        return (
+                                        <SheetBox title={stat} key={stat}>
+                                            <div className="flex items-center">
+                                                <button onClick={() => handleRoll({ rollType: 'stat', baseModifier: modifier }, `${stat} Check`)} className="text-5xl font-black text-slate-800 mr-6 p-2 rounded-lg hover:bg-slate-200/70 transition-colors">{value}</button>
+                                                <ul className="text-sm space-y-1 columns-2 flex-1">
+                                                    {skillsData[stat].map(skill => {
+                                                        const skillDie = morphedCharacter.skillDice[skill.name] || 'd2';
+                                                        const dieIndex = diceLadder.indexOf(skillDie);
+                                                        return (
+                                                            <li key={skill.name} className={`flex justify-between items-center group ${skillDie !== 'd2' ? 'font-bold text-slate-700' : 'text-slate-400'}`}>
+                                                                <span>{skill.name} <span className="text-xs opacity-70">{skillDie}</span></span>
+                                                                <button onClick={() => handleRoll({ rollType: 'skill', dieIndex, baseModifier: modifier }, `${skill.name} Check`)} className="opacity-0 group-hover:opacity-100 transition-opacity text-xs font-bold px-2 py-1 rounded bg-slate-200 hover:bg-[var(--theme-color)] hover:text-[var(--theme-contrast-color)]">
+                                                                    ROLL
+                                                                </button>
+                                                            </li>
+                                                        )
+                                                    })}
+                                                </ul>
+                                            </div>
+                                        </SheetBox>
+                                    )})}
+                                </div>
+                    
+                                {/* Right Column */}
+                                <div className="col-span-4 space-y-4">
+                                    {isMorphed && (
+                                        <SheetBox title="Morphin Grid Active">
+                                            <ul className="text-sm text-slate-600 space-y-1 list-disc list-inside">
+                                                <li>Toughness increased by {rolesData[character.role]?.armor || 0} (Armor).</li>
+                                                <li>Health Doubled.</li>
+                                                <li>Jump distances are tripled.</li>
+                                                <li>Power Weapons can be summoned as a free action.</li>
+                                                <li>When at 0 Health, you can demorph to avoid Defeat.</li>
+                                            </ul>
+                                        </SheetBox>
+                                    )}
+                                     {morphedCharacter.isCrossover ? (
+                                        <SheetBox title="Crossover Role" className="flex-grow">
+                                            <h4 className="font-bold text-md text-slate-800">{morphedCharacter.crossoverRole.name} <span className="text-xs font-semibold text-slate-500">({morphedCharacter.crossoverRole.source})</span></h4>
+                                            <p className="text-sm text-slate-600">{crossoverRolesData[morphedCharacter.crossoverRole.source][morphedCharacter.crossoverRole.name].description}</p>
+                                        </SheetBox>
+                                     ) : (
+                                        <SheetBox title="Origin" className="flex-grow">
+                                            <h4 className="font-bold text-md text-slate-800">{morphedCharacter.origin}</h4>
+                                            <p className="text-sm text-slate-600">{originsData[morphedCharacter.origin]?.description}</p>
+                                        </SheetBox>
+                                     )}
+                                    <SheetBox title="Influence" className="flex-grow">
+                                        {morphedCharacter.selectedInfluences.map(inf => (
+                                             <div key={inf} className="mb-2 last:mb-0">
+                                                <h4 className="font-bold text-md text-slate-800">{inf}</h4>
+                                                <p className="text-sm text-slate-600">{influencesData[inf]?.description}</p>
+                                             </div>
+                                        ))}
+                                    </SheetBox>
+                                    <SheetBox title="Hang-Up" className="flex-grow">
+                                        <h4 className="font-bold text-md text-slate-800">{morphedCharacter.hangUp}</h4>
+                                        <p className="text-sm text-slate-600">{hangUpsData[morphedCharacter.hangUp]?.description}</p>
+                                    </SheetBox>
+                                </div>
+                            </div>
+                        );
+                }
+            };
+
+            return (
+                <div className={`p-4 bg-white/60 backdrop-blur-xl rounded-2xl text-slate-800 max-w-6xl mx-auto border border-white/30 transition-all ${isMorphed ? 'shadow-2xl' : ''}`} style={isMorphed ? {'--tw-shadow-color': 'var(--theme-color)', boxShadow: '0 0 25px -5px var(--tw-shadow-color), 0 0 10px -6px var(--tw-shadow-color)'} : {}}>
+                    {/* Header */}
+                    <div className="grid grid-cols-4 gap-4 mb-4">
+                        <div className="col-span-2 bg-slate-100 p-3 rounded-xl">
+                            <label className="text-xs text-slate-500 font-bold uppercase">Character Name</label>
+                            <p className="text-xl font-bold">{morphedCharacter.name || "Unnamed Ranger"}</p>
+                        </div>
+                        <div className="bg-slate-100 p-3 rounded-xl">
+                            <label className="text-xs text-slate-500 font-bold uppercase">Pronouns</label>
+                            <p className="text-xl font-bold">{morphedCharacter.pronouns}</p>
+                        </div>
+                        <div className="bg-slate-100 p-3 rounded-xl">
+                            <label className="text-xs text-slate-500 font-bold uppercase">Level</label>
+                            <p className="text-xl font-bold">{morphedCharacter.level}</p>
+                        </div>
+                    </div>
+                    <div style={{backgroundColor: 'var(--theme-color)', color: 'var(--theme-contrast-color)'}} className={`p-3 rounded-xl mb-1 text-center relative overflow-hidden`}>
+                        <div className="z-10 relative">
+                            <label className="text-xs opacity-70 font-bold uppercase">Role</label>
+                            <p className={`text-2xl font-black tracking-widest`}>{morphedCharacter.role}</p>
+                        </div>
+                    </div>
+                    {/* Morph Button */}
+                    <div className="flex justify-center mb-4">
+                        <button 
+                            onClick={toggleMorph} 
+                            className={`px-8 py-2 font-bold rounded-xl text-lg tracking-wider transition-all transform hover:scale-105 shadow-md ${isMorphed ? 'bg-slate-600 text-white animate-pulse' : 'bg-slate-200 text-slate-700'}`}
+                        >
+                            {isMorphed ? '⚡ Power Down ⚡' : "IT'S MORPHIN TIME!"}
+                        </button>
+                    </div>
+
+                    {/* Tabs */}
+                    <div className="border-b border-slate-200">
+                        <TabButton tabName="core">Core Stats</TabButton>
+                        <TabButton tabName="combat">Combat</TabButton>
+                        <TabButton tabName="perks">Perks & Abilities</TabButton>
+                        <TabButton tabName="gear">Gear</TabButton>
+                        <TabButton tabName="zord">Zord Hangar</TabButton>
+                    </div>
+                    
+                    {/* Tab Content */}
+                    <div className="bg-slate-200/50 p-4 rounded-b-lg">
+                        {renderTabContent()}
+                    </div>
+
+                    <div className="text-center mt-6 flex justify-center items-center gap-4">
+                        <button onClick={backToMenu} className="px-6 py-3 bg-slate-200 text-slate-700 rounded-xl hover:bg-slate-300 transition-colors font-bold">New Character</button>
+                        {levelProgression[sheetCharacter.level + 1] && (
+                            <button onClick={() => setIsLevelUpModalOpen(true)} className="px-6 py-3 bg-yellow-400 text-yellow-900 rounded-xl hover:bg-yellow-500 transition-colors font-bold">Level Up!</button>
+                        )}
+                        <button onClick={handleSave} className="px-6 py-3 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-colors font-bold">Save Ranger</button>
+                    </div>
+                    
+                    <DiceRollerModal 
+                        isOpen={isDiceModalOpen} 
+                        onClose={() => setIsDiceModalOpen(false)} 
+                        rollData={currentRoll.data} 
+                        rollTitle={currentRoll.title}
+                    />
+                    <LevelUpModal
+                        isOpen={isLevelUpModalOpen}
+                        onClose={() => setIsLevelUpModalOpen(false)}
+                        character={sheetCharacter}
+                        onLevelUp={setSheetCharacter}
+                        setThemeAndContrastColor={setThemeAndContrastColor}
+                    />
+                </div>
+            );
+        };
+
+
+        function App() {
+            const [screen, setScreen] = useState('menu'); // 'menu', 'creator', 'sheet'
+            const [character, setCharacter] = useState(null);
+            const [themeColor, setThemeColor] = useState('#ca8a04'); // Default to a neutral gold
+            const [themeContrastColor, setThemeContrastColor] = useState('#ffffff');
+            const fileInputRef = useRef(null);
+
+            const getContrastColor = (hex) => {
+                if (!hex) return '#000000';
+                const r = parseInt(hex.substr(1, 2), 16);
+                const g = parseInt(hex.substr(3, 2), 16);
+                const b = parseInt(hex.substr(5, 2), 16);
+                const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+                return (yiq >= 128) ? '#000000' : '#ffffff';
+            };
+
+            const setThemeAndContrastColor = (color) => {
+                setThemeColor(color);
+                setThemeContrastColor(getContrastColor(color));
+            };
+            
+            const handleFileLoad = (event) => {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const loadedChar = JSON.parse(e.target.result);
+                        // Basic validation
+                        if (loadedChar && loadedChar.name && loadedChar.stats) {
+                            setCharacter(loadedChar);
+                            const colorName = loadedChar.role.split(' ')[0].toLowerCase();
+                            const rangerColors = { red: '#ef4444', blue: '#3b82f6', black: '#4b5563', yellow: '#f59e0b', pink: '#ec4899', green: '#22c55e', white: '#e5e7eb', gold: '#fBBF24', silver: '#d1d5db', phantom: '#a78bfa', purple: '#a855f7', orange: '#f97316', quantum: '#60a5fa' };
+                            setThemeAndContrastColor(rangerColors[colorName] || '#ca8a04');
+                            setScreen('sheet');
+                        } else {
+                            alert("Invalid character file.");
+                        }
+                    } catch (error) {
+                        alert("Could not parse character file. Make sure it's a valid save.");
+                        console.error("Error parsing character file:", error);
+                    }
+                };
+                reader.readAsText(file);
+                // Reset file input value to allow loading the same file again
+                event.target.value = null;
+            };
+
+            const startCreation = () => {
+                setThemeAndContrastColor('#ca8a04'); // Reset color on new character
+                setScreen('creator');
+            };
+            
+            const finishCreation = (finalCharacter) => {
+                setCharacter(finalCharacter);
+                setScreen('sheet');
+            };
+
+            const MainMenuButton = ({ onClick, children, className }) => (
+                <button onClick={onClick} className={`w-full max-w-sm px-6 py-4 text-xl font-bold tracking-wider rounded-xl shadow-lg transition-all transform hover:scale-105 ${className}`}>
+                    {children}
+                </button>
+            );
+
+            const renderScreen = () => {
+                switch (screen) {
+                    case 'creator':
+                        return <CharacterCreator setCharacter={setCharacter} finishCreation={finishCreation} setThemeAndContrastColor={setThemeAndContrastColor} />;
+                    case 'sheet':
+                        return <CharacterSheet character={character} backToMenu={startCreation} setThemeAndContrastColor={setThemeAndContrastColor} />;
+                    case 'menu':
+                    default:
+                        return (
+                            <div className="text-center">
+                                <h1 className="text-6xl sm:text-8xl font-black text-slate-800">
+                                    Power Rangers
+                                </h1>
+                                <h2 className="text-2xl text-slate-500 mb-12 tracking-wider">Character Creator</h2>
+
+                                <div className="space-y-4">
+                                <MainMenuButton onClick={startCreation} className="text-white bg-blue-600 hover:bg-blue-700">
+                                        Create New Ranger
+                                    </MainMenuButton>
+                                     <input
+                                        type="file"
+                                        ref={fileInputRef}
+                                        onChange={handleFileLoad}
+                                        className="hidden"
+                                        accept=".json,application/json"
+                                    />
+                                    <MainMenuButton onClick={() => fileInputRef.current.click()} className="text-slate-700 bg-slate-200 hover:bg-slate-300">
+                                        Load Ranger
+                                    </MainMenuButton>
+                                </div>
+                            </div>
+                        );
+                }
+            };
+
+            return (
+                 <div style={{'--theme-color': themeColor, background: `linear-gradient(to bottom, white, ${themeColor} 50%, white)`}} className="text-slate-800 min-h-screen p-4 sm:p-8 flex items-center justify-center">
+                    <div className="w-full max-w-7xl">
+                        <header className="text-center mb-8">
+                            {screen !== 'menu' && (
+                                <h1 className="text-4xl font-black text-slate-800 tracking-wide">Character Creator</h1>
+                            )}
+                        </header>
+                        <main>
+                            {renderScreen()}
+                        </main>
+                    </div>
+                </div>
+            );
+        }
+
+        const container = document.getElementById('root');
+        const root = ReactDOM.createRoot(container);
+        root.render(<App />);
+
+    </script>
+</body>
+</html>
